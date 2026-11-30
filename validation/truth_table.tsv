@@ -1,0 +1,498 @@
+locus	source	sample	in_HPRC_R2	genotype	phase_note	note
+RHD deleted (DEL 70kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+RHD deleted (DEL 70kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+RHD deleted (DEL 70kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+RHD deleted (DEL 70kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+RHD deleted (DEL 70kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 x2 (INS 36.9kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 x2 (INS 36.9kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 x2 (INS 36.9kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 x2 (INS 36.9kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 x2 (INS 36.9kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT2B present (INS 37kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT2B present (INS 37kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT2B present (INS 37kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT2B present (INS 37kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT2B present (INS 37kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT1 deleted (DEL 54kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT1 deleted (DEL 54kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT1 deleted (DEL 54kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT1 deleted (DEL 54kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTT1 deleted (DEL 54kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV 17q21.31 H2 968kb	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV 17q21.31 H2 968kb	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV 17q21.31 H2 968kb	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV 17q21.31 H2 968kb	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV 17q21.31 H2 968kb	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	1|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:54.38Mb 101kb	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:54.38Mb 101kb	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:54.38Mb 101kb	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:54.38Mb 101kb	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:54.38Mb 101kb	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG00733	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG02818	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	NA19036	yes	0|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	NA19240	yes	1|1	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	HGSVC3 PAV v1.0 (CHM13)	HG002	yes	0|0	h1|h2 arbitrary (Strand-seq/Hi-C phasing)	
+GSTM1 present (INS 18.4kb)	GIAB HG002 v5.0q stvar (CHM13)	HG002	yes	1|0	pat|mat (defrabb dipcall h1=paternal)	
+LCE3B/C deleted (DEL 32kb)	GIAB HG002 v5.0q stvar (CHM13)	HG002	yes	1|0	pat|mat (defrabb dipcall h1=paternal)	
+GSTT2B present (INS 37kb)	GIAB HG002 v5.0q stvar (CHM13)	HG002	yes	1|0	pat|mat (defrabb dipcall h1=paternal)	
+GSTT1 deleted (DEL 54kb)	GIAB HG002 v5.0q stvar (CHM13)	HG002	yes	1|0	pat|mat (defrabb dipcall h1=paternal)	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG00733	yes	0|0	h1|h2 arbitrary	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG02818	yes	0|0	h1|h2 arbitrary	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG03486	yes	0|0	h1|h2 arbitrary	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19036	yes	0|0	h1|h2 arbitrary	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19240	yes	0|0	h1|h2 arbitrary	
+INV 17q21.31 H2 968kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG002	yes	0|1	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG00733	yes	0|0	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG02818	yes	1|0	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG03486	yes	0|1	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19036	yes	1|1	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19240	yes	1|1	h1|h2 arbitrary	
+INV chr5:65.29Mb 16kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG002	yes	0|1	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG00733	yes	1|1	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG02818	yes	0|0	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG03486	yes	0|1	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19036	yes	1|1	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19240	yes	0|0	h1|h2 arbitrary	
+INV chr7:54.38Mb 101kb	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG002	yes	0|0	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG00733	yes	0|0	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG02818	yes	1|1	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG03486	yes	0|1	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19036	yes	1|0	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	NA19240	yes	1|1	h1|h2 arbitrary	
+INV chr7:72.18Mb 13kb (GRCh38 minor)	Porubsky 2023 GenomeBiol Table S1 (CHM13v1.1)	HG002	yes	0|0	h1|h2 arbitrary	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00673	yes	haphaplotype1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00673	yes	haphaplotype2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01106	yes	haphaplotype1: AMY1=7 AMY2A=1 AMY2Ap=3 AMY2B=1 struct=H7	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01106	yes	haphaplotype2: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01175	yes	haphaplotype1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01361	yes	haphaplotype1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01361	yes	haphaplotype2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02148	yes	haphaplotype2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02257	yes	haphaplotype2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	chr1_chm13_103304997_103901127_0	no	hapchr1_chm13_103304997_103901127_0: AMY1=7 AMY2A=1 AMY2Ap=3 AMY2B=1 struct=H7	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	chr1_hg38_103456064_103863972_0	no	hapchr1_hg38_103456064_103863972_0: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00438	yes	hap1: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00438	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG005	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG005	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00621	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00621	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00733	yes	hap1: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00741	yes	hap1: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=2 struct=H4A2B2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG00741	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01071	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01099	yes	hapmat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01099	yes	happat: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01109	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01109	yes	hap2: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01123	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01123	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01243	yes	hap1: AMY1=2 AMY2A=0 AMY2Ap=1 AMY2B=1 struct=H2A0	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01258	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01258	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01358	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01891	yes	hap1: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01928	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01978	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG01978	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02004	yes	hapmat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02004	yes	happat: AMY1=9 AMY2A=1 AMY2Ap=4 AMY2B=1 struct=H9	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02055	yes	hap2: AMY1=2 AMY2A=2 AMY2Ap=0 AMY2B=2 struct=H2A2B2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02071	yes	hapmat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02071	yes	happat: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02080	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02080	yes	hap2: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02109	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02109	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02145	yes	hap1: AMY1=3 AMY2A=3 AMY2Ap=0 AMY2B=3 struct=H3A3B3	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02145	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02293	yes	hapmat: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02293	yes	happat: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02300	yes	hapmat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02300	yes	happat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02486	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02486	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02559	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02559	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02622	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02622	yes	hap2: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02630	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02630	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02647	yes	hapmat: AMY1=2 AMY2A=2 AMY2Ap=0 AMY2B=2 struct=H2A2B2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02647	yes	happat: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02717	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02717	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02723	yes	hap2: AMY1=3 AMY2A=3 AMY2Ap=0 AMY2B=3 struct=H3A3B3	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02809	yes	hapmat: AMY1=2 AMY2A=2 AMY2Ap=0 AMY2B=2 struct=H2A2B2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02809	yes	happat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02818	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02818	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02886	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG02886	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03098	yes	hap1: AMY1=2 AMY2A=2 AMY2Ap=0 AMY2B=2 struct=H2A2B2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03098	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03453	yes	hap1: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03453	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03486	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03486	yes	hap2: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03492	no	hap1: AMY1=3 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H3A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03492	no	hap2: AMY1=2 AMY2A=0 AMY2Ap=1 AMY2B=1 struct=H2A0	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03516	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03516	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03540	yes	hap1: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03540	yes	hap2: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03579	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03579	yes	hap2: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03710	yes	hapmat: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03710	yes	happat: AMY1=7 AMY2A=1 AMY2Ap=3 AMY2B=1 struct=H7	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03927	yes	hapmat: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG03927	yes	happat: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG04228	yes	hapmat: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	HG04228	yes	happat: AMY1=1 AMY2A=1 AMY2Ap=0 AMY2B=1 struct=H1^a	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	NA18906	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	NA18906	yes	hap2: AMY1=5 AMY2A=1 AMY2Ap=2 AMY2B=1 struct=H5	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	NA19240	yes	hap1: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	NA19240	yes	hap2: AMY1=3 AMY2A=1 AMY2Ap=1 AMY2B=1 struct=H3^r	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+AMY locus	Bolognini 2024 Nature (sudmantlab repo)	NA20129	yes	hap2: AMY1=4 AMY2A=2 AMY2Ap=1 AMY2B=1 struct=H4A2	HPRC Y1 #1=pat #2=mat; verkko_filt_mat/pat explicit; AV_ haplotype1/2 unknown	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	2|1	h1|h2 arbitrary (HGSVC3 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTM1 copies (INS 18.4kb=1, 36.9kb=2)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT1 deleted (DEL 54kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	1|1	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+GSTT2B present (INS 37kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+LCE3B/C deleted (DEL 32kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	0|1	h1|h2 arbitrary (HGSVC3 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+RHD deleted (DEL 70kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+APOBEC3B deleted (DEL 30kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00438	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00621	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00673	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00733	yes	1|0	h1|h2 arbitrary (HGSVC3 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00735	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG00741	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01071	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01106	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01123	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01175	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01243	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01258	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01358	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01361	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01891	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01928	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01952	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG01978	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02055	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02080	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02109	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02145	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02148	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02257	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02486	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02559	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02572	yes	1|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02622	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02630	yes	1|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02717	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02723	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02818	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG02886	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03098	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03453	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03486	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03516	yes	0|1	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03540	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	HG03579	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA18906	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19036	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA19240	yes	0|0	h1|h2 arbitrary (HGSVC3 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA20129	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	
+C4 RCCX module deleted (DEL 32.7kb)	HGSVC3+HPRC-Y1 MC panel VCF (CHM13; secondary, graph-derived)	NA21309	yes	0|0	#1=pat|#2=mat (HPRC Y1 asm)	

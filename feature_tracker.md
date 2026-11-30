@@ -88,8 +88,33 @@ Tick each item once it is done and verified.
       covered, sample name) in the Haplotypes tab, with TSV download and a
       warning for split haplotypes. Still missing: a user-supplied metadata
       column (e.g. population) to sort by
-- [ ] F4: walk-rows track (reference on top, one row per haplotype);
-      look at clustermap.js `refactor` branch for Mauve-style ribbons
+- [ ] F4: ribbon (synteny) view: reference on top, one row per structure
+      (or haplotype), blocks colored by reference position, inverted blocks
+      below the line, ribbons between neighbouring rows. Prototype and
+      validation against published genotypes in `validation/` (see its
+      README). Decided:
+  - Blocks from the graph (nodes shared with the reference, chained while
+    both sides advance ≤ X bp, blocks < 2 kb dropped); one setting "ignore
+    differences under X bp", default 1 kb
+  - Drawn natively on canvas (clustermap.js only for the ribbon shape,
+    credited); SVG export through `svgcanvas` with the same drawing code
+  - "Graph | Structure" switch; rows per structure with counts, expandable;
+    orderings "similar structures together" and "shared with reference"
+  - Paper: main figure AMY1 copy number + chr7:54.38 Mb inversion (CHM13
+    chr7:54,330,000-54,540,000); the other examples in the supplementary
+- [ ] F4 phase 1: blocks, structure rows, ribbons, both orderings, tooltips,
+      SVG/PNG export; Vitest fixtures (planted inversion, deletion,
+      insertion, duplication, SNP-only) and the validation regions run
+      through the TypeScript code
+- [ ] F4 phase 2: genes on the reference row and projected onto haplotype
+      rows; clicking a row/block highlights it in the graph view
+- [ ] F4 phase 3: PAF upload for PGGB graphs (reference FASTA download, the
+      recommended `minimap2 -x asm20 -c --eqx --secondary=no` command, rows
+      matched by PanSN names, alignments split at indels ≥ X bp)
+- [ ] F4 phase 4: link non-reference sequence shared between neighbouring
+      rows (e.g. the AMY1 copy stored partly off CHM13 in 35 haplotypes)
+- [ ] Graph view: show a highlighted haplotype's direction better (e.g.
+      nodes walked in reverse in another shade), so inversions stand out
 - [x] F6: click a node: its nesting stack in the info panel, one box per
       bubble, innermost on top, each with an arrow down to the bubble it is
       nested in, the last marked "top level"
@@ -101,7 +126,10 @@ Tick each item once it is done and verified.
 - [ ] F7 follow-up (maybe): "structural" traversals: ignore nested bubbles
       below a size threshold (e.g. 50 bp), so haplotypes differing only by
       SNPs inside a superbubble share a traversal (KIV-2: 457 exact
-      traversals would collapse to a few copy structures)
+      traversals would collapse to a few copy structures). Optional, off by
+      default. FASTA stays exact: one record per exact traversal, spelled
+      along the haplotype's path with every SNP, plus a `group=` field in the
+      header
 - [x] Exports: every table download (bubbles TSV/JSON, traversals TSV,
       haplotypes TSV) starts with where the graph came from: the gfaidx
       graph, region or start node, method (all haplotypes + haplotype gap,
