@@ -26,6 +26,11 @@ import {
   type BubbleSet,
 } from './utils/bubbleGun'
 import { geneInGraph, getGeneNodeMap } from './utils/geneNodes'
+import {
+  type ColorScaleName,
+  DEFAULT_COLOR_SCALE,
+  isColorScaleName,
+} from './utils/colorScales'
 import { getRGFAMaxRank } from './utils/rgfaRank'
 import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
 import { parseGFA } from './utils/gfaParser'
@@ -301,6 +306,12 @@ function App({ worker, onStopLayout }: AppProps) {
     return saved !== null ? JSON.parse(saved) : true
   })
   const [colorScheme, setColorScheme] = useState<ColorScheme>('uniform')
+  // One color scale for position along a gene or the reference (Genes color
+  // scheme, Structure view), remembered like dark mode.
+  const [colorScale, setColorScale] = useState<ColorScaleName>(() => {
+    const saved = localStorage.getItem('colorScale')
+    return isColorScaleName(saved) ? saved : DEFAULT_COLOR_SCALE
+  })
   const [zoom, setZoom] = useState<number>(1)
   const [zoomRequestId, setZoomRequestId] = useState(0)
   const [displayZoom, setDisplayZoom] = useState<number>(1)
@@ -1894,6 +1905,10 @@ function App({ worker, onStopLayout }: AppProps) {
     localStorage.setItem('darkMode', JSON.stringify(isDarkMode))
   }, [isDarkMode])
 
+  useEffect(() => {
+    localStorage.setItem('colorScale', colorScale)
+  }, [colorScale])
+
   return (
     <div className={`app ${isDarkMode ? 'dark-mode' : ''}`}>
       <header className="app-header">
@@ -2082,6 +2097,8 @@ function App({ worker, onStopLayout }: AppProps) {
               repeatedPathNames={repeatedPathNames}
               colorScheme={colorScheme}
               onColorSchemeChange={setColorScheme}
+              colorScale={colorScale}
+              onColorScaleChange={setColorScale}
               haplotypeCount={legendWalkIndex?.haplotypes.length ?? 0}
               noHaplotypesMessage={
                 currentGraph && legendWalkIndex
@@ -2343,6 +2360,7 @@ function App({ worker, onStopLayout }: AppProps) {
               height={canvasHeight}
               isDarkMode={isDarkMode}
               colorScheme={colorScheme}
+              colorScale={colorScale}
               zoom={zoom}
               zoomRequestId={zoomRequestId}
               onInternalZoomChange={handleCanvasZoomChange}

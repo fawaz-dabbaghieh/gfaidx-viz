@@ -18,7 +18,8 @@ target_link_options(halsynteny-wasm PRIVATE
     "-sMODULARIZE=1"
     "-sEXPORT_ES6=1"
     "-sEXPORT_NAME=createHalSyntenyModule"
-    "-sENVIRONMENT=web,worker"
+    # node too, so the unit tests can run the real module.
+    "-sENVIRONMENT=web,worker,node"
     --bind
 )
 

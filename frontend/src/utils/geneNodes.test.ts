@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { colorScaleColor } from './colorScales'
 import type { GeneRecord } from './geneTrackBed'
 import {
   NOT_IN_GENE_COLOR,
@@ -86,7 +87,7 @@ describe('getGeneNodeMap', () => {
 
   it('colors along a node: 5′ blue, introns faded, grey outside genes', () => {
     const color = (name: string, fraction: number) =>
-      geneColorAt(map, node(name), fraction, false)
+      geneColorAt(map, node(name), fraction, false, 'rainbow')
     // Node 1's first base (100) is outside the gene; node 3 is off the
     // reference.
     expect(color('1', 0.1)).toEqual(NOT_IN_GENE_COLOR.light)
@@ -102,6 +103,14 @@ describe('getGeneNodeMap', () => {
     expect(Math.min(...intron)).toBeGreaterThan(Math.min(...exon))
   })
 
+  it('colors along the chosen scale: viridis from dark purple at 5′', () => {
+    // Base 108 of the '-' gene, next to its 5′ end: near viridis' start.
+    const [r, g, b] = geneColorAt(map, node('4'), 0.7, false, 'viridis')
+    const [startR, startG, startB] = colorScaleColor('viridis', 0, false)
+    expect(Math.abs(r - startR) + Math.abs(g - startG) + Math.abs(b - startB)).toBeLessThan(60)
+    expect(b).toBeGreaterThan(g)
+  })
+
   it('follows the reference reading a node backwards', () => {
     const reversed = graphFrom(
       tsv(['S 1 AAA', 'S 2 CCC', 'L 1 + 2 - 0M', 'W REF 0 chr1 0 6 >1<2']),
@@ -113,8 +122,8 @@ describe('getGeneNodeMap', () => {
     )
     const two = getWalkIndex(reversed).nodeIndex.get('2')!
     // Node 2's forward start is the gene's 3′ end (red), its end the middle.
-    const [startR, , startB] = geneColorAt(reversedMap, two, 0, false)
-    const [endR, , endB] = geneColorAt(reversedMap, two, 1, false)
+    const [startR, , startB] = geneColorAt(reversedMap, two, 0, false, 'rainbow')
+    const [endR, , endB] = geneColorAt(reversedMap, two, 1, false, 'rainbow')
     expect(startR).toBeGreaterThan(endR)
     expect(startB).toBeLessThan(endB)
   })

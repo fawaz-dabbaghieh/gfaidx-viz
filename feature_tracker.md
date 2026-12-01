@@ -110,10 +110,13 @@ Tick each item once it is done and verified.
       stand-in, per-walk binding), `js/halsynteny.worker.js`, typed arrays
       in/out. Same blocks as the native build on the inversion (956) and AMY
       (2,201) anchors; in Chrome 0.12 s / 0.58 s (cold), 17 MB of WASM memory
-- [ ] F4 step 2: `utils/syntenyBlocks.ts`: anchors from the WalkIndex,
-      blocks, structures, orderings, ribbon pairing; Vitest fixtures
-      (planted inversion, deletion, insertion, duplication, SNP-only) and
-      the validation regions through this code
+- [x] F4 step 2: `utils/syntenyBlocks.ts` (anchors from the WalkIndex,
+      blocks, structures, orderings, ribbon pairing) and `utils/halSynteny.ts`
+      (worker). Vitest with the real WASM: planted SNP, deletion, insertion,
+      inversion, duplication, a node the reference passes twice. All 13
+      validation regions give the same blocks as the Python/native path.
+      AMY (411,000 anchors, 5.3 MB): anchors 136 ms, + halSynteny 494 ms,
+      structures/order/ribbons < 3 ms
 - [ ] F4 step 3: `SyntenyView.tsx`: Graph | Structure switch, canvas rows,
       blocks and ribbons, hover, expand a structure, dark mode, rGFA
       message, settings, "Finding synteny blocks" status
@@ -236,3 +239,9 @@ it (SN).
       Dev mode: React's per-render performance.measure entries (with prop
       diffs of the whole graph, ~300 MB per load) are cleared as they're
       made - they were the multi-GB growth
+- [x] One color scale for position along a gene or the reference (Genes
+      color scheme, Structure view), in the Display tab, remembered per
+      browser: viridis (default), batlow, cividis, or the earlier rainbow
+      (marked not color-blind safe). Stops sampled from the published maps
+      (matplotlib 3.9.2, cmcrameri); the end closest to the canvas color is
+      trimmed in each mode (`utils/colorScales.ts`)

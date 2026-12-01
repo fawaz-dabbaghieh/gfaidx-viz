@@ -46,6 +46,7 @@ import {
   nodeCoordinate,
   selectedGeneIntervals,
 } from '../utils/geneNodes'
+import { type ColorScaleName, DEFAULT_COLOR_SCALE } from '../utils/colorScales'
 import { getSegmentIndex } from '../utils/segments'
 import {
   BUBBLE_HIGHLIGHT_COLORS,
@@ -262,6 +263,8 @@ interface GraphCanvasProps {
   height?: number
   isDarkMode?: boolean
   colorScheme?: ColorScheme
+  // The color scale for position along a gene (Genes color scheme).
+  colorScale?: ColorScaleName
   zoom?: number
   zoomRequestId?: number
   onInternalZoomChange?: (zoom: number) => void
@@ -429,6 +432,7 @@ function GraphCanvasComponent({
   height = 600,
   isDarkMode = true,
   colorScheme = 'uniform',
+  colorScale = DEFAULT_COLOR_SCALE,
   zoom,
   zoomRequestId = 0,
   onInternalZoomChange,
@@ -1339,7 +1343,7 @@ function GraphCanvasComponent({
           // the color at their middle, for anything drawn in one color.
           const index = indexByName.get(node.name)!
           return geneDrawMap?.hits[index]
-            ? geneColorAt(geneDrawMap, index, 0.5, isDarkMode)
+            ? geneColorAt(geneDrawMap, index, 0.5, isDarkMode, colorScale)
             : NOT_IN_GENE_COLOR[isDarkMode ? 'dark' : 'light']
         }
 
@@ -1359,6 +1363,7 @@ function GraphCanvasComponent({
     return colors
   }, [
     colorScheme,
+    colorScale,
     graph,
     isDarkMode,
     geneDrawMap,
@@ -2188,6 +2193,7 @@ function GraphCanvasComponent({
             segmentIndex,
             forward(fraction),
             isDarkMode,
+            colorScale,
           )
           return `rgb(${r},${g},${b})`
         })
@@ -2713,6 +2719,7 @@ function GraphCanvasComponent({
     selectedEdgeKey,
     highlightedBubbleRoles,
     isDarkMode,
+    colorScale,
     getNodeColor,
     geneDrawMap,
     genePick,

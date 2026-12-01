@@ -4,13 +4,12 @@
 // drawing. Only the reference is annotated, so nodes off it have no genes.
 
 import type { Graph } from '../types'
+import { type Rgb, desaturate, fadeToward, rampGradient } from './colorRamp'
 import {
-  type Rgb,
-  desaturate,
-  fadeToward,
-  rampColor,
-  rampGradient,
-} from './colorRamp'
+  type ColorScaleName,
+  colorScaleColor,
+  colorScaleStops,
+} from './colorScales'
 import { type GeneRecord, stripPanSNPrefix } from './geneTrackBed'
 import { getSegmentIndex } from './segments'
 import { getWalkIndex, resolveReferencePath } from './walkIndex'
@@ -411,29 +410,10 @@ export function selectedGeneIntervals(
     .map(part => [part.start, part.end])
 }
 
-// The Genes color scheme: position along the gene as a rainbow, from blue
-// at its 5′ end through cyan, green, yellow and orange to red at its 3′ end.
-// Introns are the same color faded toward the canvas; nodes outside genes or
-// off the reference are grey. Mid tones on the light canvas so yellow and
-// green stay visible, lighter ones on the dark canvas.
-const GENE_STOPS: Record<'light' | 'dark', Rgb[]> = {
-  light: [
-    [37, 99, 235],
-    [8, 145, 178],
-    [22, 163, 74],
-    [202, 138, 4],
-    [234, 88, 12],
-    [220, 38, 38],
-  ],
-  dark: [
-    [96, 165, 250],
-    [34, 211, 238],
-    [74, 222, 128],
-    [250, 204, 21],
-    [251, 146, 60],
-    [248, 113, 113],
-  ],
-}
+// The Genes color scheme: position along the gene on the app's color scale
+// (see colorScales), from its 5′ end to its 3′ end. Introns are the same
+// color faded toward the canvas; nodes outside genes or off the reference
+// are grey.
 const CANVAS = { light: [255, 255, 255] as Rgb }
 const INTRON_FADE = 0.55
 const INTRON_DESATURATION = 0.65
@@ -448,15 +428,17 @@ function colorAtCoordinate(
   genes: GeneRecord[],
   coordinate: number,
   isDarkMode: boolean,
+  scale: ColorScaleName,
 ): Rgb {
   const theme = isDarkMode ? 'dark' : 'light'
   for (const gene of genes) {
     if (gene.start > coordinate) break
     if (gene.end <= coordinate) continue
     const along = (coordinate - gene.start) / (gene.end - gene.start)
-    const color = rampColor(
-      GENE_STOPS[theme],
+    const color = colorScaleColor(
+      scale,
       gene.strand === '-' ? 1 - along : along,
+      isDarkMode,
     )
     const inExon =
       !gene.exons?.length ||
@@ -474,11 +456,12 @@ export function geneColorAt(
   node: number,
   forwardFraction: number,
   isDarkMode: boolean,
+  scale: ColorScaleName,
 ): Rgb {
   const coordinate = nodeCoordinate(map, node, forwardFraction)
   return coordinate === null
     ? NOT_IN_GENE_COLOR[isDarkMode ? 'dark' : 'light']
-    : colorAtCoordinate(map.genes, coordinate, isDarkMode)
+    : colorAtCoordinate(map.genes, coordinate, isDarkMode, scale)
 }
 
 // The reference coordinate at a fraction (0 to 1) of a node's length along
@@ -508,9 +491,13 @@ function intronColor(color: Rgb, theme: 'light' | 'dark'): Rgb {
     : desaturate(color, INTRON_DESATURATION)
 }
 
-export function geneGradient(isDarkMode: boolean, intron: boolean): string {
+export function geneGradient(
+  isDarkMode: boolean,
+  intron: boolean,
+  scale: ColorScaleName,
+): string {
   const theme = isDarkMode ? 'dark' : 'light'
-  const stops = GENE_STOPS[theme]
+  const stops = colorScaleStops(scale, isDarkMode)
   return rampGradient(
     intron ? stops.map(stop => intronColor(stop, theme)) : stops,
   )

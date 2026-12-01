@@ -89,6 +89,10 @@ halSynteny's command-line program.
 - This WebAssembly build gives exactly the same blocks as the native build on
   both regions (956 and 2,201 blocks), in 0.12 s and 0.58 s in Chrome, using
   17 MB of WebAssembly memory.
+- The app's whole path (its GFA parser, haplotype index, anchors in
+  `frontend/src/utils/syntenyBlocks.ts` and this module) gives exactly the
+  same blocks as the Python anchors with the native build, on all 13 test
+  regions in `validation/`.
 - On the test regions in `validation/`, these blocks agree with the
   published structural variant genotypes exactly as the prototype block
   finder's did (checked with the native build, at halSynteny's defaults and
@@ -108,7 +112,8 @@ It returns one entry per synteny block, as parallel typed arrays: `walk`,
 `qStart`, `qEnd`, `tStart`, `tEnd` (on the target's forward strand),
 `strand`, `matched` (aligned bases) and `anchors` (blocks in the chain).
 `heapBytes()` gives the module's WebAssembly memory. The worker
-`js/halsynteny.worker.js` runs it off the main thread.
+`js/halsynteny.worker.js` runs it off the main thread; the module also loads
+in Node, which the unit tests (`syntenyBlocks.test.ts`) use.
 
 ## Build
 

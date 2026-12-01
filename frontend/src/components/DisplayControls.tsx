@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ColorScheme, LayoutOptions, GraphPath } from '../types'
 import { HAPLOTYPE_SHARING_GRADIENT } from '../utils/haplotypeSharingColor'
+import { type ColorScaleName, COLOR_SCALES } from '../utils/colorScales'
 import { geneGradient } from '../utils/geneNodes'
 import { RGFA_REFERENCE_COLOR, rgfaRankGradient } from '../utils/rgfaRank'
 import { HelpIcon } from './HelpIcon'
@@ -33,6 +34,9 @@ interface DisplayControlsProps {
   repeatedPathNames: Set<string>
   colorScheme: ColorScheme
   onColorSchemeChange: (scheme: ColorScheme) => void
+  // The color scale for position along a gene or the reference.
+  colorScale: ColorScaleName
+  onColorScaleChange: (scale: ColorScaleName) => void
   // Haplotypes in the graph, for the Haplotype Sharing legend (0 unless
   // that scheme is chosen), or why there are none to count.
   haplotypeCount: number
@@ -72,6 +76,8 @@ export function DisplayControls({
   repeatedPathNames,
   colorScheme,
   onColorSchemeChange,
+  colorScale,
+  onColorScaleChange,
   haplotypeCount,
   noHaplotypesMessage,
   rgfaMaxRank,
@@ -197,14 +203,14 @@ export function DisplayControls({
                 <div className="color-scheme-legend-key">Exons</div>
                 <div
                   className="color-scheme-gradient"
-                  style={{ background: geneGradient(isDarkMode, false) }}
+                  style={{ background: geneGradient(isDarkMode, false, colorScale) }}
                 />
                 <div className="color-scheme-legend-key gene-legend-introns">
                   Introns
                 </div>
                 <div
                   className="color-scheme-gradient"
-                  style={{ background: geneGradient(isDarkMode, true) }}
+                  style={{ background: geneGradient(isDarkMode, true, colorScale) }}
                 />
                 <div className="color-scheme-legend-labels">
                   <span>5′ gene start</span>
@@ -225,6 +231,32 @@ export function DisplayControls({
                 )}
               </div>
             ))}
+        </div>
+
+        <div className="control-group">
+          <label>
+            Color Scale:
+            <HelpIcon
+              text={
+                'For position along a gene (the Genes color scheme) and ' +
+                'along the reference (the Structure view). Viridis, Batlow ' +
+                'and Cividis are perceptually uniform and stay readable ' +
+                'with the common kinds of color blindness; Cividis looks ' +
+                'the same to most people with color blindness.'
+              }
+            />
+          </label>
+          <select
+            value={colorScale}
+            onChange={e => onColorScaleChange(e.target.value as ColorScaleName)}
+            className="color-scale-select"
+          >
+            {Object.entries(COLOR_SCALES).map(([name, scale]) => (
+              <option key={name} value={name}>
+                {scale.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="control-group">
