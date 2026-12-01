@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import type { ColorScheme, LayoutOptions, GraphPath } from '../types'
-import { pathHasRepeatedSegments } from '../utils/displayGraph'
 import { HAPLOTYPE_SHARING_GRADIENT } from '../utils/haplotypeSharingColor'
 import { geneGradient } from '../utils/geneNodes'
 import { RGFA_REFERENCE_COLOR, rgfaRankGradient } from '../utils/rgfaRank'
@@ -30,6 +29,8 @@ interface DisplayControlsProps {
   // those, so Linear Layout then needs a reference path.
   canOrderByNodeId: boolean
   paths: GraphPath[]
+  // Paths that pass a segment twice, which can't be the reference path.
+  repeatedPathNames: Set<string>
   colorScheme: ColorScheme
   onColorSchemeChange: (scheme: ColorScheme) => void
   // Haplotypes in the graph, for the Haplotype Sharing legend (0 unless
@@ -68,6 +69,7 @@ export function DisplayControls({
   hasPathsInGraph,
   canOrderByNodeId,
   paths,
+  repeatedPathNames,
   colorScheme,
   onColorSchemeChange,
   haplotypeCount,
@@ -84,21 +86,11 @@ export function DisplayControls({
 }: DisplayControlsProps) {
   // The zoom slider is temporarily hidden (broken sync with canvas wheel-zoom);
   // `zoom`/`onZoomChange` stay in the prop contract for when it's re-enabled.
-  const repeatedReferencePathNames = useMemo(() => {
-    const repeatedPaths = new Set<string>()
-
-    for (const path of paths) {
-      if (pathHasRepeatedSegments(path.nodeIds))
-        repeatedPaths.add(path.name)
-    }
-
-    return repeatedPaths
-  }, [paths])
   // A pangenome graph can have hundreds of haplotype paths, so the list can
   // be searched as well as scrolled.
   const referenceOptions = useMemo((): ReferenceOption[] => {
     const pathOptions = paths.map(path => {
-      const disabled = repeatedReferencePathNames.has(path.name)
+      const disabled = repeatedPathNames.has(path.name)
       return {
         name: path.name,
         label: disabled
@@ -110,7 +102,7 @@ export function DisplayControls({
     return canOrderByNodeId
       ? [{ name: '', label: 'Node ID order', disabled: false }, ...pathOptions]
       : pathOptions
-  }, [canOrderByNodeId, paths, repeatedReferencePathNames])
+  }, [canOrderByNodeId, paths, repeatedPathNames])
   const linearLayoutUnavailable = !canOrderByNodeId && !hasPathsInGraph
 
   return (
@@ -322,10 +314,10 @@ export function DisplayControls({
               {!canOrderByNodeId &&
                 " Node IDs aren't numeric, so a path is required."}
             </div>
-            {repeatedReferencePathNames.size > 0 && (
+            {repeatedPathNames.size > 0 && (
               <div className="control-error">
-                {repeatedReferencePathNames.size} path
-                {repeatedReferencePathNames.size === 1 ? '' : 's'} cannot be
+                {repeatedPathNames.size} path
+                {repeatedPathNames.size === 1 ? '' : 's'} cannot be
                 used as a reference because they repeat a segment.
               </div>
             )}

@@ -14,7 +14,7 @@ import type {
   ColorScheme,
 } from '../types'
 import {
-  buildDisplayGraph,
+  getDisplayGraph,
   filterDisplayGraphByPaths,
   updateDisplayGraphNodePositions,
   resolveDisplaySegments,
@@ -734,9 +734,9 @@ function GraphCanvasComponent({
   // Topology (including the expensive per-path traversal walk) only depends
   // on the graph itself, never on a specific layout's node positions - see
   // buildDisplayGraph's own comment. Positions are layered on separately
-  // below via updateDisplayGraphNodePositions, so this memo now only
-  // recomputes when a new graph is loaded instead of on every redraw.
-  const displayGraphTopology = useMemo(() => buildDisplayGraph(graph), [graph])
+  // below via updateDisplayGraphNodePositions. It is cached per graph, so a
+  // canvas remounted by Redraw doesn't rebuild it.
+  const displayGraphTopology = useMemo(() => getDisplayGraph(graph), [graph])
   const visibleDisplayGraphTopology = useMemo(() => {
     if (!filterToSelectedPaths || !visiblePathIds) {
       return displayGraphTopology

@@ -20,13 +20,18 @@ import { LoadErrorBanner } from './components/LoadErrorBanner'
 import { ThemeToggle } from './components/ThemeToggle'
 import { NodeStyleCsvPanel } from './components/NodeStyleCsvPanel'
 import { BandageLayoutWorker } from './utils/BandageLayoutWorker'
-import { findBubbles, type BubbleSet } from './utils/bubbleGun'
+import {
+  findBubbles,
+  releaseBubbleWorker,
+  type BubbleSet,
+} from './utils/bubbleGun'
 import { geneInGraph, getGeneNodeMap } from './utils/geneNodes'
 import { getRGFAMaxRank } from './utils/rgfaRank'
 import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
 import { parseGFA } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
 import {
+  getPathsWithRepeatedSegments,
   pathHasRepeatedSegments,
   stripNodeOrientation,
 } from './utils/displayGraph'
@@ -114,6 +119,19 @@ function formatElapsedSeconds(ms: number): string {
   return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
 }
 
+// Resolves once the browser has painted, so a status set just before a long
+// synchronous step is on screen while that step blocks the page. Hidden tabs
+// get no animation frames, so a timer stands in for one.
+function afterNextPaint(): Promise<void> {
+  return new Promise(resolve => {
+    const fallback = window.setTimeout(resolve, 100)
+    requestAnimationFrame(() => {
+      window.clearTimeout(fallback)
+      window.setTimeout(resolve, 0)
+    })
+  })
+}
+
 const LOCAL_GRAPH_ID_PREFIX = '__local_graph__:'
 
 // Past this many nodes, force-directed layout (and especially linear layout
@@ -128,6 +146,7 @@ const LARGE_GRAPH_NODE_WARNING_THRESHOLD = 50000
 // ones wait for the user to press Compute Layout. 12,000 takes in the AMY1C
 // example (10,638 nodes with the default haplotype gap).
 const AUTO_LAYOUT_MAX_NODES = 12000
+const NO_PATH_NAMES = new Set<string>()
 
 // The canvas fills the graph section's width (minus the info panel) and about
 // one screen of height. CHROME is the section's own header and padding.
@@ -206,6 +225,15 @@ function App({ worker, onStopLayout }: AppProps) {
   const [urlDialogOpen, setUrlDialogOpen] = useState(false)
   const [urlInput, setUrlInput] = useState('')
   const [loadingFile, setLoadingFile] = useState(false)
+  // While a downloaded or opened GFA is being turned into a graph, which
+  // blocks the page for a few seconds on a large one.
+  const [processingGraph, setProcessingGraph] = useState(false)
+  const [processingElapsedMs, setProcessingElapsedMs] = useState(0)
+  // Bumped by every load, so an older one still waiting to start gives way.
+  const graphLoadIdRef = useRef(0)
+  // Whether the layout worker has laid anything out since it started; a new
+  // graph then gets a fresh worker (see loadGFAFromText).
+  const layoutWorkerUsedRef = useRef(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   // An extraction too large for the server or for display: its download link
   // (if it finished) and the gfaidx command to run it locally are shown only
@@ -760,7 +788,7 @@ function App({ worker, onStopLayout }: AppProps) {
 
   // Handle loading GFA from text
   const loadGFAFromText = useCallback(
-    (
+    async (
       text: string,
       filename: string,
       source: 'browser' | 'backend-extraction' = 'browser',
@@ -779,11 +807,31 @@ function App({ worker, onStopLayout }: AppProps) {
       // all-haplotypes query.
       origin: GraphOrigin = { lines: [`file: ${filename}`] },
     ) => {
-      try {
-        setLoadingFile(true)
-        setLoadError(null)
-        setLinearLayoutFallbackWarning(null)
+      const loadId = ++graphLoadIdRef.current
+      setLoadingFile(true)
+      setLoadError(null)
+      setLinearLayoutFallbackWarning(null)
+      setProcessingGraph(true)
+      // The previous graph, and everything made from it, is dropped before
+      // the new one is built, so the two are never held at once.
+      setCurrentGraph(null)
+      setCurrentGraphGfaText(null)
+      setLayoutResult(null)
+      setBubbleResult(null)
+      // Both workers keep their WebAssembly memory at the size the largest
+      // graph so far needed; fresh ones start small (and start fast).
+      releaseBubbleWorker()
+      if (layoutWorkerUsedRef.current) {
+        layoutWorkerUsedRef.current = false
+        requestIdRef.current++
+        setIsComputing(false)
+        void onStopLayout()
+      }
+      // Lets the status be drawn before parsing blocks the page.
+      await afterNextPaint()
+      if (loadId !== graphLoadIdRef.current) return
 
+      try {
         const gfaGraph = parseGFA(text)
         const graph = convertGFAToGraph(
           gfaGraph,
@@ -831,8 +879,10 @@ function App({ worker, onStopLayout }: AppProps) {
                     path.walk?.sampleName === regionQuery.reference)),
             )
           : undefined
+        const queriedPathRepeats =
+          queriedPath !== undefined && pathHasRepeatedSegments(queriedPath.nodeIds)
 
-        if (queriedPath && pathHasRepeatedSegments(queriedPath.nodeIds)) {
+        if (queriedPath && queriedPathRepeats) {
           setLinearLayoutFallbackWarning(
             `Couldn't use "${queriedPath.name}" as the linear layout backbone ` +
               'because it repeats a segment (it contains a loop) - showing ' +
@@ -846,13 +896,9 @@ function App({ worker, onStopLayout }: AppProps) {
         // path is a natural default backbone as long as it isn't a loop.
         setLayoutOptions(current => ({
           ...current,
-          linearLayout:
-            queriedPath !== undefined &&
-            !pathHasRepeatedSegments(queriedPath.nodeIds),
+          linearLayout: queriedPath !== undefined && !queriedPathRepeats,
           referencePathName:
-            queriedPath && !pathHasRepeatedSegments(queriedPath.nodeIds)
-              ? queriedPath.name
-              : '',
+            queriedPath && !queriedPathRepeats ? queriedPath.name : '',
         }))
         setDrawPaths(false)
         setFileMenuOpen(false)
@@ -872,10 +918,13 @@ function App({ worker, onStopLayout }: AppProps) {
           error instanceof Error ? error.message : 'Failed to parse GFA file',
         )
       } finally {
-        setLoadingFile(false)
+        if (loadId === graphLoadIdRef.current) {
+          setLoadingFile(false)
+          setProcessingGraph(false)
+        }
       }
     },
-    [],
+    [onStopLayout],
   )
 
   // Large downloads (e.g. a FASTA of every haplotype) come as chunks, so they
@@ -968,22 +1017,39 @@ function App({ worker, onStopLayout }: AppProps) {
       gfaidxJobAbortController.current = controller
 
       try {
-        return await runGfaidxJob({
+        const result = await runGfaidxJob({
           backendUrl,
           submissionPath,
           payload,
           signal: controller.signal,
           onProgress: setGfaidxJobProgress,
         })
+        // Turning the download into a graph comes next; the caller clears
+        // this once it has (finishGraphProcessing).
+        if (gfaidxJobAbortController.current === controller) {
+          setGfaidxJobProgress({ phase: 'PROCESSING', ticket: result.ticket })
+        }
+        return result
+      } catch (error) {
+        if (gfaidxJobAbortController.current === controller) {
+          setGfaidxJobProgress(null)
+        }
+        throw error
       } finally {
         if (gfaidxJobAbortController.current === controller) {
           gfaidxJobAbortController.current = null
-          setGfaidxJobProgress(null)
         }
       }
     },
     [backendUrl],
   )
+
+  // Ends a query's PROCESSING phase, unless another query has started since.
+  const finishGraphProcessing = useCallback(() => {
+    setGfaidxJobProgress(progress =>
+      progress?.phase === 'PROCESSING' ? null : progress,
+    )
+  }, [])
 
   // Handle loading from URL
   const handleLoadFromURL = useCallback(async () => {
@@ -1000,7 +1066,7 @@ function App({ worker, onStopLayout }: AppProps) {
 
       const text = await response.text()
       const filename = urlInput.split('/').pop() || 'URL Graph'
-      loadGFAFromText(text, filename, 'browser', undefined, false, undefined, {
+      await loadGFAFromText(text, filename, 'browser', undefined, false, undefined, {
         lines: [`url: ${urlInput}`],
       })
       setUrlDialogOpen(false)
@@ -1055,7 +1121,7 @@ function App({ worker, onStopLayout }: AppProps) {
         },
       )
       const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
-      loadGFAFromText(
+      await loadGFAFromText(
         gfaText,
         `${selectedIndexedGraph}_${startNode}_${maxNodes}_nodes${coordinateSuffix}.gfa`,
         'backend-extraction',
@@ -1071,6 +1137,7 @@ function App({ worker, onStopLayout }: AppProps) {
           ],
         },
       )
+      finishGraphProcessing()
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
 
@@ -1095,6 +1162,7 @@ function App({ worker, onStopLayout }: AppProps) {
     }
   }, [
     extractionWithCoords,
+    finishGraphProcessing,
     loadGFAFromText,
     runBackendExtraction,
     selectedGraphSupportsExtraction,
@@ -1189,7 +1257,7 @@ function App({ worker, onStopLayout }: AppProps) {
         : ''
       const modeSuffix = regionAllHaplotypes ? '_all_haplotypes' : ''
       const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
-      loadGFAFromText(
+      await loadGFAFromText(
         gfaText,
         `${selectedIndexedGraph}_${referencePrefix}${sequence}_${start}_${end}${modeSuffix}${coordinateSuffix}.gfa`,
         'backend-extraction',
@@ -1210,6 +1278,7 @@ function App({ worker, onStopLayout }: AppProps) {
             : null,
         },
       )
+      finishGraphProcessing()
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
 
@@ -1240,6 +1309,7 @@ function App({ worker, onStopLayout }: AppProps) {
   }, [
     regionAllHaplotypes,
     extractionWithCoords,
+    finishGraphProcessing,
     loadGFAFromText,
     manualRegionReference,
     manualRegionSequence,
@@ -1260,14 +1330,19 @@ function App({ worker, onStopLayout }: AppProps) {
       const file = event.target.files?.[0]
       if (!file) return
 
+      // Reading a large file takes a moment too.
+      setProcessingGraph(true)
       const reader = new FileReader()
       reader.onload = e => {
         const text = e.target?.result as string
         if (text) {
-          loadGFAFromText(text, file.name)
+          void loadGFAFromText(text, file.name)
+        } else {
+          setProcessingGraph(false)
         }
       }
       reader.onerror = () => {
+        setProcessingGraph(false)
         setLoadError('Failed to read file')
       }
       reader.readAsText(file)
@@ -1292,7 +1367,8 @@ function App({ worker, onStopLayout }: AppProps) {
         path => path.name === currentOptions.referencePathName,
       )
       const hasRepeatedSegment =
-        referencePath && pathHasRepeatedSegments(referencePath.nodeIds)
+        referencePath &&
+        getPathsWithRepeatedSegments(currentGraph!).has(referencePath.name)
 
       return referencePath && !hasRepeatedSegment
         ? currentOptions
@@ -1512,7 +1588,12 @@ function App({ worker, onStopLayout }: AppProps) {
     genes: GeneRecord[]
   } | null>(null)
   useEffect(() => {
-    if (!currentGraph || activeGeneTrack.length === 0) return
+    // Forgotten between graphs, so it never keeps an old graph alive.
+    if (!currentGraph) {
+      autoGeneColoringRef.current = null
+      return
+    }
+    if (activeGeneTrack.length === 0) return
     const last = autoGeneColoringRef.current
     if (last?.graph === currentGraph && last.genes === activeGeneTrack) return
     autoGeneColoringRef.current = { graph: currentGraph, genes: activeGeneTrack }
@@ -1530,6 +1611,12 @@ function App({ worker, onStopLayout }: AppProps) {
       ),
     [currentGraph],
   )
+  // Paths that pass a segment twice, which can't be the reference path.
+  const repeatedPathNames = useMemo(
+    () =>
+      currentGraph ? getPathsWithRepeatedSegments(currentGraph) : NO_PATH_NAMES,
+    [currentGraph],
+  )
 
   const effectiveLayoutOptions = useMemo(() => {
     let options = layoutOptions
@@ -1538,7 +1625,8 @@ function App({ worker, onStopLayout }: AppProps) {
         path => path.name === options.referencePathName,
       )
       const hasRepeatedSegment =
-        referencePath && pathHasRepeatedSegments(referencePath.nodeIds)
+        referencePath &&
+        getPathsWithRepeatedSegments(currentGraph!).has(referencePath.name)
 
       if (!referencePath || hasRepeatedSegment) {
         options = { ...options, referencePathName: '' }
@@ -1658,6 +1746,7 @@ function App({ worker, onStopLayout }: AppProps) {
     }
 
     const currentRequestId = ++requestIdRef.current
+    layoutWorkerUsedRef.current = true
     setIsComputing(true)
     setLayoutError(null)
     try {
@@ -1709,6 +1798,21 @@ function App({ worker, onStopLayout }: AppProps) {
     autoLaidOutGraphRef.current = currentGraph
     if (graphNodeCount <= AUTO_LAYOUT_MAX_NODES) void computeLayout()
   }, [worker, currentGraph, graphNodeCount, computeLayout])
+
+  useEffect(() => {
+    if (!processingGraph) {
+      setProcessingElapsedMs(0)
+      return
+    }
+
+    const startedAt = Date.now()
+    setProcessingElapsedMs(0)
+    const intervalId = window.setInterval(() => {
+      setProcessingElapsedMs(Date.now() - startedAt)
+    }, 250)
+
+    return () => window.clearInterval(intervalId)
+  }, [processingGraph])
 
   useEffect(() => {
     if (!isComputing) {
@@ -1975,6 +2079,7 @@ function App({ worker, onStopLayout }: AppProps) {
               hasPathsInGraph={hasPathsInGraph}
               canOrderByNodeId={hasNumericNodeIds}
               paths={currentGraph?.paths ?? []}
+              repeatedPathNames={repeatedPathNames}
               colorScheme={colorScheme}
               onColorSchemeChange={setColorScheme}
               haplotypeCount={legendWalkIndex?.haplotypes.length ?? 0}
@@ -2203,7 +2308,15 @@ function App({ worker, onStopLayout }: AppProps) {
               {layoutError}
             </div>
           )}
-          {isComputing ? (
+          {processingGraph ? (
+            <div className="loading" style={{ height: canvasHeight }}>
+              <div className="spinner"></div>
+              <p>
+                Processing graph... (
+                {formatElapsedSeconds(processingElapsedMs)})
+              </p>
+            </div>
+          ) : isComputing ? (
             <div className="loading" style={{ height: canvasHeight }}>
               <div className="spinner"></div>
               <p>Computing layout... ({formatElapsedSeconds(layoutElapsedMs)})</p>

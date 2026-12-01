@@ -122,7 +122,34 @@ function getWorker(): Worker {
   return worker
 }
 
-export async function findBubbles(graph: Graph): Promise<BubbleSet> {
+// Ends the worker, which otherwise keeps its WebAssembly memory at the size
+// the largest graph needed; the next detection starts a fresh one.
+export function releaseBubbleWorker() {
+  if (!worker) return
+  worker.terminate()
+  worker = null
+  for (const pending of pendingRequests.values()) {
+    pending.reject(new Error('Bubble detection was cancelled'))
+  }
+  pendingRequests.clear()
+}
+
+// One detection per graph, shared by every caller (including an effect
+// re-run) and kept while the graph is. A failed run is dropped, so asking
+// again retries it.
+const bubbleCache = new WeakMap<Graph, Promise<BubbleSet>>()
+
+export function findBubbles(graph: Graph): Promise<BubbleSet> {
+  let bubbles = bubbleCache.get(graph)
+  if (!bubbles) {
+    bubbles = detectBubbles(graph)
+    bubbleCache.set(graph, bubbles)
+    bubbles.catch(() => bubbleCache.delete(graph))
+  }
+  return bubbles
+}
+
+async function detectBubbles(graph: Graph): Promise<BubbleSet> {
   const startTime = performance.now()
 
   // BubbleGun2 wants one node per segment, not per orientation.

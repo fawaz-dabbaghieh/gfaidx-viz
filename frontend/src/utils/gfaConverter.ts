@@ -168,11 +168,10 @@ export function convertGFAToGraph(
     usedStrands.add(`${link.target}${targetStrand}`)
   }
   for (const gfaPath of gfaGraph.paths) {
-    // Both P-lines and normalized W-lines use the same internal
-    // "node+,node-,..." representation here.
-    for (const segment of gfaPath.path.split(',')) {
-      if (segment) {
-        usedStrands.add(segment)
+    // Both P-lines and W-lines come as "node+"/"node-" steps.
+    for (const step of gfaPath.steps) {
+      if (step) {
+        usedStrands.add(step)
       }
     }
   }
@@ -264,22 +263,19 @@ export function convertGFAToGraph(
     return uniqueName
   }
 
-  const segmentLengths =
+  // By oriented id, so a step's length needs no new string.
+  const nodeLengths =
     pathNameCoordinates !== 'none'
-      ? new Map(gfaGraph.nodes.map(node => [node.id, node.length]))
+      ? new Map(nodes.map(node => [node.id, node.length]))
       : null
 
   for (const gfaPath of gfaGraph.paths) {
-    // Parse path string (format: node1+,node2-,node3+,...)
-    const pathSegments = gfaPath.path.split(',')
     const nodeIds: string[] = []
     let pathLength = 0
 
-    for (const segment of pathSegments) {
-      const strand = segment.slice(-1) // Last character is the strand
-      const nodeName = segment.slice(0, -1) // Everything except last character
-      nodeIds.push(internNodeId(`${nodeName}${strand}`))
-      if (segmentLengths) pathLength += segmentLengths.get(nodeName) ?? NaN
+    for (const step of gfaPath.steps) {
+      nodeIds.push(internNodeId(step))
+      if (nodeLengths) pathLength += nodeLengths.get(step) ?? NaN
     }
 
     paths.push({
@@ -288,7 +284,7 @@ export function convertGFAToGraph(
       recordType: gfaPath.recordType,
       walk:
         gfaPath.walk ??
-        (segmentLengths && gfaPath.recordType === 'P'
+        (nodeLengths && gfaPath.recordType === 'P'
           ? walkFromPathNameRange(
               gfaPath.name,
               pathLength,

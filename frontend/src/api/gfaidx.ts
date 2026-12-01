@@ -5,11 +5,13 @@ export type GfaidxTicketStatus =
   | 'COMPLETE'
   | 'ERROR'
 
-// UI-only phases cover the work immediately before and after backend polling.
+// UI-only phases cover the work immediately before and after backend polling,
+// up to the downloaded GFA being turned into a graph (PROCESSING).
 export type GfaidxJobPhase =
   | 'SUBMITTING'
   | GfaidxTicketStatus
   | 'DOWNLOADING'
+  | 'PROCESSING'
 
 // GfaidxJobProgress is shown while the frontend waits for a queued extraction.
 export interface GfaidxJobProgress {

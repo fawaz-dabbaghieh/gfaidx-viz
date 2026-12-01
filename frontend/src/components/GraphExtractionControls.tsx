@@ -121,6 +121,8 @@ function describeJobProgress(progress: GfaidxJobProgress): string {
       return 'Extraction complete'
     case 'DOWNLOADING':
       return 'Downloading extracted GFA'
+    case 'PROCESSING':
+      return 'Processing graph'
     case 'ERROR':
       return 'gfaidx job failed'
   }

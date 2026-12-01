@@ -206,3 +206,18 @@ it (SN).
 - [x] On-screen caveats: only sequence on the reference is annotated (in
       the Genes legend); node sharing is not sequence identity (in the
       Haplotypes tab)
+- [x] Loading: a "Processing graph" status with a timer (graph area, and
+      the query box after "Downloading"), drawn before parsing starts;
+      before, nothing showed while the page was blocked
+- [x] Loading speed: path steps looked up by number in the display graph
+      (2.6 s -> 0.75 s on the 85 MB AMY graph), walks parsed without
+      regex/temporary strings (2.5 s -> 1.4 s), the display graph built once
+      per graph (not again on Redraw, statistics, or a stale canvas). Blocks
+      of the page per load: longest 1.3-3.0 s -> 0.3-0.7 s
+- [x] Memory: the previous graph is dropped before parsing the next; the
+      gene-coloring and bubble references no longer keep old graphs alive;
+      a running layout is cancelled on a new load; both workers restart so
+      their WebAssembly memory doesn't stay at the largest graph's size.
+      Dev mode: React's per-render performance.measure entries (with prop
+      diffs of the whole graph, ~300 MB per load) are cleared as they're
+      made - they were the multi-GB growth
