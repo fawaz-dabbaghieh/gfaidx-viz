@@ -93,24 +93,39 @@ Tick each item once it is done and verified.
       below the line, ribbons between neighbouring rows. Prototype and
       validation against published genotypes in `validation/` (see its
       README). Decided:
-  - Blocks from the graph (nodes shared with the reference, chained while
-    both sides advance ≤ X bp, blocks < 2 kb dropped); one setting "ignore
-    differences under X bp", default 1 kb
+  - Blocks from halSynteny's own chaining code (HAL repo, MIT;
+    Krasheninnikova et al. 2020), compiled to WASM unchanged, called once
+    per walk (same blocks as all at once, ~10 MB instead of ~330 MB on AMY).
+    Anchors: runs of nodes a haplotype walks consecutively with the
+    reference. Checked natively: same validation results as the prototype,
+    same AMY1 copy counts (427/462 vs sequence, 81/90 vs published),
+    inversion blocks within 1 kb. Defaults 5 kb / 5 kb (halSynteny's)
   - Drawn natively on canvas (clustermap.js only for the ribbon shape,
     credited); SVG export through `svgcanvas` with the same drawing code
   - "Graph | Structure" switch; rows per structure with counts, expandable;
     orderings "similar structures together" and "shared with reference"
   - Paper: main figure AMY1 copy number + chr7:54.38 Mb inversion (CHM13
     chr7:54,330,000-54,540,000); the other examples in the supplementary
-- [ ] F4 phase 1: blocks, structure rows, ribbons, both orderings, tooltips,
-      SVG/PNG export; Vitest fixtures (planted inversion, deletion,
-      insertion, duplication, SNP-only) and the validation regions run
-      through the TypeScript code
+- [x] F4 step 1: `halsynteny_wasm/` (HAL files unchanged + license, hal.h
+      stand-in, per-walk binding), `js/halsynteny.worker.js`, typed arrays
+      in/out. Same blocks as the native build on the inversion (956) and AMY
+      (2,201) anchors; in Chrome 0.12 s / 0.58 s (cold), 17 MB of WASM memory
+- [ ] F4 step 2: `utils/syntenyBlocks.ts`: anchors from the WalkIndex,
+      blocks, structures, orderings, ribbon pairing; Vitest fixtures
+      (planted inversion, deletion, insertion, duplication, SNP-only) and
+      the validation regions through this code
+- [ ] F4 step 3: `SyntenyView.tsx`: Graph | Structure switch, canvas rows,
+      blocks and ribbons, hover, expand a structure, dark mode, rGFA
+      message, settings, "Finding synteny blocks" status
+- [ ] F4 step 4: SVG/PNG export
+- [ ] F4 step 5: `validation/` switched to halSynteny (method, numbers from
+      the app's code)
 - [ ] F4 phase 2: genes on the reference row and projected onto haplotype
       rows; clicking a row/block highlights it in the graph view
 - [ ] F4 phase 3: PAF upload for PGGB graphs (reference FASTA download, the
       recommended `minimap2 -x asm20 -c --eqx --secondary=no` command, rows
-      matched by PanSN names, alignments split at indels ≥ X bp)
+      matched by PanSN names); PAF alignments cut into gapless anchors from
+      the CIGAR and chained by the same halSynteny code
 - [ ] F4 phase 4: link non-reference sequence shared between neighbouring
       rows (e.g. the AMY1 copy stored partly off CHM13 in 35 haplotypes)
 - [ ] Graph view: show a highlighted haplotype's direction better (e.g.

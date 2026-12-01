@@ -92,6 +92,19 @@ conda activate graphviz-wasm
 This builds into `bubbles_wasm/.build/` and copies `bubblegun.js` and
 `bubblegun.wasm` to `js/`, next to the worker `js/bubblegun.worker.js`.
 
+### 3c. Build halSynteny (synteny blocks)
+
+Synteny blocks are chained by halSynteny's own code (from the
+[HAL](https://github.com/ComparativeGenomicsToolkit/hal) repository, MIT),
+kept unchanged in `halsynteny_wasm/hal/` (see `halsynteny_wasm/README.md`):
+```bash
+conda activate graphviz-wasm
+./halsynteny_wasm/build.sh
+```
+
+This builds into `halsynteny_wasm/.build/` and copies `halsynteny.js` and
+`halsynteny.wasm` to `js/`, next to the worker `js/halsynteny.worker.js`.
+
 ### 4. Build Outputs
 
 After successful build, you should have:
