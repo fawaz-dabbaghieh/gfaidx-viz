@@ -295,9 +295,11 @@ export function referenceRow(blocks: SyntenyBlocks): RowBlock[] {
   ]
 }
 
-// Haplotypes whose blocks match in order, orientation and reference span
-// (rounded to `tolerance` bp) share a structure. The reference's own
-// haplotype isn't grouped: it is the top row.
+// Haplotypes share a structure when, walk by walk, their blocks match in
+// order, orientation and reference span, and so does the sequence of their
+// own before, between and after them (an insertion, or a copy the graph
+// doesn't align to the reference), all rounded to `tolerance` bp. The
+// reference's own haplotype isn't grouped: it is the top row.
 export interface SyntenyStructure {
   // Most sequence shared with the reference first; the first represents it.
   haplotypes: number[]
@@ -305,16 +307,26 @@ export interface SyntenyStructure {
 
 export function groupStructures(
   blocks: SyntenyBlocks,
+  walkIndex: WalkIndex,
   sharedBp: ArrayLike<number>,
   tolerance: number,
 ): SyntenyStructure[] {
+  const round = (bp: number) => Math.round(bp / tolerance)
   const byShape = new Map<string, number[]>()
   for (let h = 0; h + 1 < blocks.haplotypeOffsets.length; h++) {
     if (h === blocks.reference.haplotype) continue
     let shape = ''
-    for (let i = blocks.haplotypeOffsets[h]!; i < blocks.haplotypeOffsets[h + 1]!; i++) {
-      shape += `${blocks.inverted[i]}:${Math.round(blocks.refStart[i]! / tolerance)}-${Math.round(blocks.refEnd[i]! / tolerance)},`
-    }
+    let i = blocks.haplotypeOffsets[h]!
+    const end = blocks.haplotypeOffsets[h + 1]!
+    walkIndex.haplotypes[h]!.walks.forEach((walk, w) => {
+      let position = 0
+      shape += '['
+      for (; i < end && blocks.walk[i] === w; i++) {
+        shape += `${round(blocks.hapStart[i]! - position)}:${blocks.inverted[i]}:${round(blocks.refStart[i]!)}-${round(blocks.refEnd[i]!)},`
+        position = blocks.hapEnd[i]!
+      }
+      shape += `${round(walk.seqLen - position)}]`
+    })
     const group = byShape.get(shape)
     if (group) group.push(h)
     else byShape.set(shape, [h])

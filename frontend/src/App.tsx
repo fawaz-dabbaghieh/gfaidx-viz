@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { GraphCanvas } from './components/GraphCanvas'
+import { SyntenyView } from './components/SyntenyView'
 import { LengthDistribution } from './components/LengthDistribution'
 import { DisplayControls } from './components/DisplayControls'
 import { AdvancedControls } from './components/AdvancedControls'
@@ -25,6 +26,7 @@ import {
   releaseBubbleWorker,
   type BubbleSet,
 } from './utils/bubbleGun'
+import { releaseHalSyntenyWorker } from './utils/halSynteny'
 import { geneInGraph, getGeneNodeMap } from './utils/geneNodes'
 import {
   type ColorScaleName,
@@ -306,6 +308,8 @@ function App({ worker, onStopLayout }: AppProps) {
     return saved !== null ? JSON.parse(saved) : true
   })
   const [colorScheme, setColorScheme] = useState<ColorScheme>('uniform')
+  // The graph itself, or its haplotypes' structure against the reference.
+  const [mainView, setMainView] = useState<'graph' | 'structure'>('graph')
   // One color scale for position along a gene or the reference (Genes color
   // scheme, Structure view), remembered like dark mode.
   const [colorScale, setColorScale] = useState<ColorScaleName>(() => {
@@ -832,6 +836,7 @@ function App({ worker, onStopLayout }: AppProps) {
       // Both workers keep their WebAssembly memory at the size the largest
       // graph so far needed; fresh ones start small (and start fast).
       releaseBubbleWorker()
+      releaseHalSyntenyWorker()
       if (layoutWorkerUsedRef.current) {
         layoutWorkerUsedRef.current = false
         requestIdRef.current++
@@ -2217,7 +2222,26 @@ function App({ worker, onStopLayout }: AppProps) {
         >
           <div className="graph-layout-header">
             <div className="graph-layout-title">
-              <h3>Graph Layout</h3>
+              <div className="view-switch" role="tablist" aria-label="View">
+                {(
+                  [
+                    ['graph', 'Graph'],
+                    ['structure', 'Structure'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    className={mainView === id ? 'active' : undefined}
+                    aria-selected={mainView === id}
+                    onClick={() => setMainView(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {mainView === 'graph' && (
               <button
                 type="button"
                 className="compute-button graph-layout-compute-button"
@@ -2237,6 +2261,7 @@ function App({ worker, onStopLayout }: AppProps) {
                     ? 'Redraw'
                     : 'Compute Layout'}
               </button>
+              )}
               {currentGraph?.sourceRecordCounts && (
                 <div className="graph-layout-counts">
                   <span>
@@ -2266,6 +2291,7 @@ function App({ worker, onStopLayout }: AppProps) {
                 </div>
               )}
             </div>
+            {mainView === 'graph' && (
             <form
               className="node-locator-form"
               onSubmit={event => {
@@ -2304,6 +2330,7 @@ function App({ worker, onStopLayout }: AppProps) {
                 Statistics
               </button>
             </form>
+            )}
           </div>
           {nodeLocatorError && (
             <div className="node-locator-error" role="alert">
@@ -2333,6 +2360,18 @@ function App({ worker, onStopLayout }: AppProps) {
                 {formatElapsedSeconds(processingElapsedMs)})
               </p>
             </div>
+          ) : mainView === 'structure' && currentGraph ? (
+            <SyntenyView
+              graph={currentGraph}
+              pickedReferencePath={haplotypeReference}
+              preferredReferencePath={layoutOptions.referencePathName}
+              genes={activeGeneTrack}
+              genesReferencePath={geneReferencePath}
+              colorScale={colorScale}
+              isDarkMode={isDarkMode}
+              width={canvasWidth}
+              height={canvasHeight}
+            />
           ) : isComputing ? (
             <div className="loading" style={{ height: canvasHeight }}>
               <div className="spinner"></div>

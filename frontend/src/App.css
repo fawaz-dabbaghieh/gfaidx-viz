@@ -2495,3 +2495,119 @@ canvas {
 .app.dark-mode .selection-info-panel a {
   color: #7fb2ff;
 }
+
+/* Structure view (SyntenyView) */
+.synteny-view {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.synteny-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.synteny-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.synteny-number {
+  width: 56px;
+  padding: 3px 6px;
+}
+
+.synteny-fit {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.synteny-status {
+  color: #555;
+}
+
+.synteny-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #444;
+}
+
+.synteny-legend-gradient {
+  display: inline-block;
+  width: 160px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.synteny-legend-note {
+  color: #666;
+}
+
+.synteny-hint {
+  margin: 0;
+}
+
+.synteny-scroll {
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.synteny-canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+}
+
+.synteny-loading {
+  position: absolute;
+  inset: 0;
+}
+
+.synteny-message {
+  padding: 24px;
+}
+
+.synteny-tooltip {
+  position: absolute;
+  max-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  color: #000;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.synteny-tooltip-title {
+  font-weight: 600;
+}
+
+.app.dark-mode .synteny-status,
+.app.dark-mode .synteny-legend,
+.app.dark-mode .synteny-legend-note {
+  color: #bbb;
+}
+
+.app.dark-mode .synteny-scroll {
+  border-color: #333;
+}
+
+.app.dark-mode .synteny-tooltip {
+  border-color: #555;
+  background: #2a2a2a;
+  color: #fff;
+}

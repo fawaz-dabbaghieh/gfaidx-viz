@@ -170,7 +170,7 @@ describe('structures and ribbons', () => {
   it('groups haplotypes with the same blocks', async () => {
     const { walkIndex, blocks } = await setup()
     const shared = compareToReference(walkIndex, 'REF#0#chr1')!.sharedBp
-    const structures = groupStructures(blocks, shared, SETTINGS.maxAnchorDistance)
+    const structures = groupStructures(blocks, walkIndex, shared, SETTINGS.maxAnchorDistance)
     const samples = structureSamples(walkIndex, structures)
     expect(samples).toHaveLength(5)
     expect(samples).toContainEqual(['SAME', 'SNP'])
@@ -181,7 +181,7 @@ describe('structures and ribbons', () => {
   it('puts the structure most like the reference first', async () => {
     const { walkIndex, blocks } = await setup()
     const shared = compareToReference(walkIndex, 'REF#0#chr1')!.sharedBp
-    const structures = groupStructures(blocks, shared, SETTINGS.maxAnchorDistance)
+    const structures = groupStructures(blocks, walkIndex, shared, SETTINGS.maxAnchorDistance)
     const similar = orderStructures(structures, blocks, 'similar')
     expect(structureSamples(walkIndex, similar)[0]).toEqual(['SAME', 'SNP'])
     expect(orderStructures(structures, blocks, 'shared')).toBe(structures)

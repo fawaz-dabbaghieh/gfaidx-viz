@@ -117,9 +117,25 @@ Tick each item once it is done and verified.
       validation regions give the same blocks as the Python/native path.
       AMY (411,000 anchors, 5.3 MB): anchors 136 ms, + halSynteny 494 ms,
       structures/order/ribbons < 3 ms
-- [ ] F4 step 3: `SyntenyView.tsx`: Graph | Structure switch, canvas rows,
-      blocks and ribbons, hover, expand a structure, dark mode, rGFA
-      message, settings, "Finding synteny blocks" status
+- [x] F4 step 3: Structure view (`components/SyntenyView.tsx`,
+      `utils/syntenyLayout.ts`, `utils/syntenyDraw.ts`): Graph | Structure
+      switch; fixed header with axis, gene track (exons, introns, UTRs,
+      strand, names, up to 3 lanes) and the reference row; structure rows
+      with counts, click to list a structure's haplotypes; blocks colored by
+      reference position on the app's color scale, inverted ones below the
+      line and hatched; ribbons between neighbouring rows; only rows in view
+      are drawn; Ctrl/⌘+scroll zoom, drag pan, double-click fit; hover for
+      blocks and genes; order and halSynteny settings; status line; dark
+      mode; rGFA / no-haplotype message. Structures now also compare each
+      haplotype's own sequence before/between/after its blocks (so extra
+      unaligned copies split structures)
+- [x] F4 step 3b: hover highlighting: a gene highlights the part of every
+      row's blocks that follows it (tooltip: haplotypes following it fully /
+      partly / not at all); a block highlights the reference span it follows
+      on the reference and the other rows, with a band over the gene track
+      (tooltip lists the genes it overlaps). In repeats (AMY) "not at all"
+      can mean the graph aligned that copy to another reference copy, not
+      that it is absent
 - [ ] F4 step 4: SVG/PNG export
 - [ ] F4 step 5: `validation/` switched to halSynteny (method, numbers from
       the app's code)

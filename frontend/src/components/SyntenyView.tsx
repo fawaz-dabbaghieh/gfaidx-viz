@@ -1,0 +1,557 @@
+// The Structure view: the reference on top (with its genes), then one row per
+// structure (haplotypes whose synteny blocks match), each block colored by
+// the reference position it follows, inverted blocks below the line, and
+// ribbons between neighbouring rows. Blocks come from halSynteny's chaining
+// (utils/halSynteny, halsynteny_wasm/) of anchors taken from the graph.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Graph } from '../types'
+import { type ColorScaleName, colorScaleGradient, colorScaleStops } from '../utils/colorScales'
+import type { GeneRecord } from '../utils/geneTrackBed'
+import { chainAnchors } from '../utils/halSynteny'
+import {
+  DEFAULT_SYNTENY_SETTINGS,
+  type StructureOrder,
+  type SyntenyBlocks,
+  type SyntenySettings,
+  buildSyntenyBlocks,
+  findWalk,
+  groupStructures,
+  orderStructures,
+} from '../utils/syntenyBlocks'
+import {
+  LABEL_WIDTH,
+  type SyntenyHit,
+  type SyntenyScene,
+  drawSynteny,
+  formatPosition,
+  headerHeight,
+  hitTest,
+  rowsHeight,
+} from '../utils/syntenyDraw'
+import { packGenes, rowsExtent, spanCoverage, syntenyRows } from '../utils/syntenyLayout'
+import {
+  type WalkIndex,
+  compareToReference,
+  getWalkIndex,
+  noHaplotypesMessage,
+  resolveReferencePath,
+} from '../utils/walkIndex'
+
+interface SyntenyViewProps {
+  graph: Graph
+  // The Haplotypes tab's reference, and the linear layout's, as in that tab.
+  pickedReferencePath: string | null
+  preferredReferencePath: string
+  // Genes annotated on genesReferencePath (shown when it is the reference).
+  genes: GeneRecord[]
+  genesReferencePath: string
+  colorScale: ColorScaleName
+  isDarkMode: boolean
+  width: number
+  height: number
+}
+
+// Blocks per walk index, reference and settings, so switching views or
+// settings back doesn't run halSynteny again. A failed run is dropped.
+const blocksCache = new WeakMap<WalkIndex, Map<string, Promise<SyntenyBlocks>>>()
+
+function getBlocks(
+  walkIndex: WalkIndex,
+  referencePath: string,
+  settings: SyntenySettings,
+): Promise<SyntenyBlocks> {
+  let cache = blocksCache.get(walkIndex)
+  if (!cache) {
+    cache = new Map()
+    blocksCache.set(walkIndex, cache)
+  }
+  const key = `${referencePath}\n${settings.minBlockSize}\n${settings.maxAnchorDistance}`
+  let blocks = cache.get(key)
+  if (!blocks) {
+    blocks = buildSyntenyBlocks(walkIndex, findWalk(walkIndex, referencePath)!, settings, chainAnchors)
+    cache.set(key, blocks)
+    blocks.catch(() => cache.delete(key))
+  }
+  return blocks
+}
+
+function formatElapsedSeconds(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
+}
+
+const RIGHT_MARGIN = 12
+// Room left for a gene's name between genes in one lane, in px.
+const GENE_NAME_ROOM = 70
+
+export function SyntenyView({
+  graph,
+  pickedReferencePath,
+  preferredReferencePath,
+  genes,
+  genesReferencePath,
+  colorScale,
+  isDarkMode,
+  width,
+  height: maxHeight,
+}: SyntenyViewProps) {
+  const walkIndex = useMemo(() => getWalkIndex(graph), [graph])
+  const unavailable = noHaplotypesMessage(graph, walkIndex)
+  const referencePath = unavailable
+    ? null
+    : resolveReferencePath(walkIndex, pickedReferencePath, preferredReferencePath)
+
+  const [settings, setSettings] = useState<SyntenySettings>(DEFAULT_SYNTENY_SETTINGS)
+  const [settingsText, setSettingsText] = useState({
+    minBlockSize: String(DEFAULT_SYNTENY_SETTINGS.minBlockSize / 1000),
+    maxAnchorDistance: String(DEFAULT_SYNTENY_SETTINGS.maxAnchorDistance / 1000),
+  })
+  const [order, setOrder] = useState<StructureOrder>('similar')
+  const [result, setResult] = useState<{ key: string; blocks: SyntenyBlocks } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [elapsedMs, setElapsedMs] = useState(0)
+
+  const blocksKey = referencePath
+    ? `${referencePath}\n${settings.minBlockSize}\n${settings.maxAnchorDistance}`
+    : null
+  useEffect(() => {
+    if (!referencePath || !blocksKey) return
+    let current = true
+    setError(null)
+    setStartedAt(Date.now())
+    getBlocks(walkIndex, referencePath, settings)
+      .then(blocks => {
+        if (current) setResult({ key: blocksKey, blocks })
+      })
+      .catch(reason => {
+        if (current) setError(reason instanceof Error ? reason.message : String(reason))
+      })
+      .finally(() => {
+        if (current) setStartedAt(null)
+      })
+    return () => {
+      current = false
+    }
+  }, [walkIndex, referencePath, settings, blocksKey])
+
+  useEffect(() => {
+    if (startedAt === null) return
+    setElapsedMs(Date.now() - startedAt)
+    const id = window.setInterval(() => setElapsedMs(Date.now() - startedAt), 250)
+    return () => window.clearInterval(id)
+  }, [startedAt])
+
+  const blocks = result && result.key === blocksKey ? result.blocks : null
+  const sharedBp = useMemo(
+    () => (referencePath ? compareToReference(walkIndex, referencePath)?.sharedBp : undefined),
+    [walkIndex, referencePath],
+  )
+  const structures = useMemo(() => {
+    if (!blocks || !sharedBp) return []
+    return orderStructures(
+      groupStructures(blocks, walkIndex, sharedBp, blocks.settings.maxAnchorDistance),
+      blocks,
+      order,
+    )
+  }, [blocks, walkIndex, sharedBp, order])
+
+  // Expanded structures, by their first haplotype (stable across orderings).
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
+  useEffect(() => setExpanded(new Set()), [blocks])
+  const expandedIndices = useMemo(
+    () =>
+      new Set(
+        structures.flatMap((structure, s) => (expanded.has(structure.haplotypes[0]!) ? [s] : [])),
+      ),
+    [structures, expanded],
+  )
+  const rows = useMemo(
+    () => (blocks ? syntenyRows(blocks, walkIndex, structures, expandedIndices) : []),
+    [blocks, walkIndex, structures, expandedIndices],
+  )
+  const labels = useMemo(
+    () =>
+      rows.map(row => {
+        if (row.kind === 'reference') return `${referencePath} (reference)`
+        const key = walkIndex.haplotypes[row.haplotype]!.key
+        if (row.kind === 'haplotype') return `      ${key}`
+        const marker = row.count > 1 ? (expandedIndices.has(row.structure) ? '▾ ' : '▸ ') : '   '
+        return `${marker}×${row.count}  ${key}`
+      }),
+    [rows, walkIndex, referencePath, expandedIndices],
+  )
+
+  // Horizontal view: bp at the data area's left edge and bp per px, fitted
+  // to all rows whenever the blocks change.
+  const dataWidth = Math.max(50, width - LABEL_WIDTH - RIGHT_MARGIN)
+  const [view, setView] = useState({ xStart: 0, bpPerPx: 1 })
+  const fit = useCallback(() => {
+    if (rows.length === 0) return
+    const [min, max] = rowsExtent(rows)
+    setView({ xStart: min, bpPerPx: Math.max(1e-3, (max - min) / dataWidth) })
+  }, [rows, dataWidth])
+  const fittedFor = useRef<SyntenyBlocks | null>(null)
+  useEffect(() => {
+    if (blocks && fittedFor.current !== blocks && rows.length > 0) {
+      fittedFor.current = blocks
+      fit()
+    }
+  }, [blocks, rows, fit])
+
+  // Genes only when they are on this reference, with coordinates to match.
+  const referenceWalk = useMemo(() => {
+    const ref = referencePath ? findWalk(walkIndex, referencePath) : null
+    return ref ? walkIndex.haplotypes[ref.haplotype]!.walks[ref.walk]! : null
+  }, [walkIndex, referencePath])
+  const genesShown =
+    genes.length > 0 && referencePath === genesReferencePath && referenceWalk?.start != null
+  const geneLanes = useMemo(() => {
+    if (!blocks || !genesShown) return null
+    return packGenes(
+      genes,
+      blocks.referenceStart,
+      blocks.referenceStart + blocks.referenceLength,
+      GENE_NAME_ROOM * view.bpPerPx,
+      3,
+    )
+  }, [blocks, genes, genesShown, view.bpPerPx])
+
+  const scene: SyntenyScene | null = useMemo(
+    () =>
+      blocks && rows.length > 0
+        ? {
+            blocks,
+            rows,
+            labels,
+            geneLanes,
+            stops: colorScaleStops(colorScale, isDarkMode),
+            isDarkMode,
+            minOverlap: blocks.settings.minBlockSize / 10,
+          }
+        : null,
+    [blocks, rows, labels, geneLanes, colorScale, isDarkMode],
+  )
+
+  // As tall as the rows need, up to the space the app gives the view.
+  const height = scene
+    ? Math.min(maxHeight, headerHeight(scene) + rowsHeight(scene) + 40)
+    : maxHeight
+  const [scrollTop, setScrollTop] = useState(0)
+  const [hover, setHover] = useState<SyntenyHit | null>(null)
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const viewport = useMemo(
+    () => ({ width, height, scrollTop, xStart: view.xStart, bpPerPx: view.bpPerPx, hover }),
+    [width, height, scrollTop, view, hover],
+  )
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !scene) return
+    const frame = requestAnimationFrame(() => {
+      const ratio = window.devicePixelRatio || 1
+      if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        canvas.width = Math.round(width * ratio)
+        canvas.height = Math.round(height * ratio)
+      }
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      drawSynteny(ctx, scene, viewport)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [scene, viewport, width, height])
+
+  // Ctrl/⌘ + wheel zooms around the pointer; a sideways wheel (or Shift +
+  // wheel) pans. Plain wheel scrolls the rows.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheel = (event: WheelEvent) => {
+      const x = event.offsetX - LABEL_WIDTH
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault()
+        setView(current => {
+          const bpPerPx = current.bpPerPx * Math.exp(event.deltaY * 0.002)
+          const anchor = current.xStart + Math.max(0, x) * current.bpPerPx
+          return { xStart: anchor - Math.max(0, x) * bpPerPx, bpPerPx }
+        })
+      } else if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        event.preventDefault()
+        const delta = event.shiftKey ? event.deltaY : event.deltaX
+        setView(current => ({ ...current, xStart: current.xStart + delta * current.bpPerPx }))
+      }
+    }
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheel)
+  }, [scene])
+
+  const drag = useRef<{ x: number; xStart: number; moved: boolean } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const onMouseDown = (event: React.MouseEvent) => {
+    drag.current = { x: event.clientX, xStart: view.xStart, moved: false }
+  }
+  const onMouseMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+    if (drag.current && event.buttons === 1) {
+      const dx = event.clientX - drag.current.x
+      if (Math.abs(dx) > 2 && !drag.current.moved) {
+        drag.current.moved = true
+        setDragging(true)
+      }
+      const { xStart } = drag.current
+      setView(current => ({ ...current, xStart: xStart - dx * current.bpPerPx }))
+      return
+    }
+    setPointer({ x, y })
+    if (!scene) return
+    const hit = hitTest(scene, viewport, x, y)
+    setHover(current => (JSON.stringify(current) === JSON.stringify(hit) ? current : hit))
+  }
+  // Clicking a structure (or one of its listed haplotypes) lists or hides
+  // the structure's haplotypes.
+  const onClick = () => {
+    if (drag.current?.moved) return
+    if (!hover || hover.kind === 'gene') return
+    const row = rows[hover.row]
+    if (!row || row.kind === 'reference') return
+    const structure = structures[row.structure]!
+    if (structure.haplotypes.length < 2) return
+    const first = structure.haplotypes[0]!
+    setExpanded(current => {
+      const next = new Set(current)
+      if (next.has(first)) next.delete(first)
+      else next.add(first)
+      return next
+    })
+  }
+
+  const commitSettings = () => {
+    const parse = (text: string) => Math.round(Number(text.replace(',', '.')) * 1000)
+    const minBlockSize = parse(settingsText.minBlockSize)
+    const maxAnchorDistance = parse(settingsText.maxAnchorDistance)
+    if (!(minBlockSize >= 1) || !(maxAnchorDistance >= 1)) {
+      setSettingsText({
+        minBlockSize: String(settings.minBlockSize / 1000),
+        maxAnchorDistance: String(settings.maxAnchorDistance / 1000),
+      })
+      return
+    }
+    if (minBlockSize !== settings.minBlockSize || maxAnchorDistance !== settings.maxAnchorDistance) {
+      setSettings({ minBlockSize, maxAnchorDistance })
+    }
+  }
+
+  const tooltip =
+    scene && hover && pointer
+      ? describeHit(scene, walkIndex, referencePath!, hover, structures, genesShown ? genes : [])
+      : null
+  const contentHeight = scene ? headerHeight(scene) + rowsHeight(scene) + 40 : maxHeight
+  const haplotypeCount = structures.reduce((sum, s) => sum + s.haplotypes.length, 0)
+
+  if (unavailable || !referencePath) {
+    return (
+      <div className="synteny-view">
+        <div className="control-hint synteny-message">
+          {unavailable ?? 'Choose a reference in the Haplotypes tab to compare the haplotypes with.'}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="synteny-view">
+      <div className="synteny-controls">
+        <label>
+          Order
+          <select value={order} onChange={e => setOrder(e.target.value as StructureOrder)}>
+            <option value="similar">Similar structures together</option>
+            <option value="shared">Most shared with the reference first</option>
+          </select>
+        </label>
+        <label title="halSynteny's minBlockSize: shorter blocks (on the haplotype or the reference) are left out">
+          Min. block (kb)
+          <input
+            className="control-input synteny-number"
+            inputMode="decimal"
+            value={settingsText.minBlockSize}
+            onChange={e => setSettingsText({ ...settingsText, minBlockSize: e.target.value })}
+            onBlur={commitSettings}
+            onKeyDown={e => e.key === 'Enter' && commitSettings()}
+          />
+        </label>
+        <label title="halSynteny's maxAnchorDistance: differences shorter than this, on both the haplotype and the reference, are bridged">
+          Max. gap (kb)
+          <input
+            className="control-input synteny-number"
+            inputMode="decimal"
+            value={settingsText.maxAnchorDistance}
+            onChange={e => setSettingsText({ ...settingsText, maxAnchorDistance: e.target.value })}
+            onBlur={commitSettings}
+            onKeyDown={e => e.key === 'Enter' && commitSettings()}
+          />
+        </label>
+        <button type="button" className="synteny-fit" onClick={fit} disabled={!scene}>
+          Fit
+        </button>
+        <span className="synteny-status">
+          {startedAt !== null
+            ? `Finding synteny blocks (${formatElapsedSeconds(elapsedMs)})`
+            : error
+              ? `Couldn't find synteny blocks: ${error}`
+              : blocks
+                ? `${haplotypeCount.toLocaleString()} haplotypes in ${structures.length.toLocaleString()} structures`
+                : ''}
+        </span>
+      </div>
+      <div className="synteny-legend">
+        <span>Reference position</span>
+        <span className="synteny-legend-gradient" style={{ background: colorScaleGradient(colorScale, isDarkMode) }} />
+        {blocks && (
+          <span>
+            {formatPosition(blocks.referenceStart)} – {formatPosition(blocks.referenceStart + blocks.referenceLength)}
+          </span>
+        )}
+        <span className="synteny-legend-note">
+          Above the line: same orientation as the reference · below, hatched: inverted · grey line: sequence not on
+          the reference · // : next walk
+        </span>
+        {!genesShown && genes.length > 0 && (
+          <span className="synteny-legend-note">Genes are annotated on {genesReferencePath} only.</span>
+        )}
+      </div>
+      <div className="control-hint synteny-hint">
+        Ctrl/⌘ + scroll to zoom, drag to pan, double-click to fit. Click a structure to list its haplotypes. Blocks
+        from halSynteny (Krasheninnikova et al. 2020).
+      </div>
+      <div
+        className="synteny-scroll"
+        style={{ height, width }}
+        onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
+      >
+        <canvas
+          ref={canvasRef}
+          className="synteny-canvas"
+          style={{
+            width,
+            height,
+            cursor: dragging
+              ? 'grabbing'
+              : hover && hover.kind !== 'gene' && hover.row > 0
+                ? 'pointer'
+                : 'default',
+          }}
+          onMouseDown={onMouseDown}
+          onMouseMove={onMouseMove}
+          onMouseUp={() => {
+            setDragging(false)
+            // After the click handler, which checks whether this was a drag.
+            setTimeout(() => (drag.current = null))
+          }}
+          onMouseLeave={() => {
+            drag.current = null
+            setDragging(false)
+            setHover(null)
+            setPointer(null)
+          }}
+          onClick={onClick}
+          onDoubleClick={fit}
+        />
+        <div style={{ height: Math.max(0, contentHeight - height) }} />
+        {startedAt !== null && !blocks && (
+          <div className="loading synteny-loading" style={{ height }}>
+            <div className="spinner"></div>
+            <p>Finding synteny blocks... ({formatElapsedSeconds(elapsedMs)})</p>
+          </div>
+        )}
+        {tooltip && pointer && (
+          <div
+            className="synteny-tooltip"
+            style={{
+              left: Math.min(pointer.x + 14, width - 320),
+              top: pointer.y + scrollTop + 14,
+            }}
+          >
+            {tooltip.map((line, i) => (
+              <div key={i} className={i === 0 ? 'synteny-tooltip-title' : undefined}>
+                {line}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function describeHit(
+  scene: SyntenyScene,
+  walkIndex: WalkIndex,
+  referencePath: string,
+  hit: SyntenyHit,
+  structures: { haplotypes: number[] }[],
+  genes: GeneRecord[],
+): string[] {
+  const { blocks, rows } = scene
+  const chrom = (bp: number) => Math.round(bp).toLocaleString()
+  if (hit.kind === 'gene') {
+    const gene = hit.gene
+    const { full, partial, none } = spanCoverage(
+      blocks,
+      structures.flatMap(structure => structure.haplotypes),
+      gene.start,
+      gene.end,
+    )
+    return [
+      `${gene.name} (${gene.strand ?? '?'})`,
+      `${gene.chrom}:${chrom(gene.start)}-${chrom(gene.end)}`,
+      `${(gene.end - gene.start).toLocaleString()} bp${gene.exons ? `, ${gene.exons.length} exons` : ''}`,
+      `Haplotypes following it: ${full} fully, ${partial} partly, ${none} not at all`,
+    ]
+  }
+  const row = rows[hit.row]!
+  if (row.kind === 'reference') {
+    return [`${referencePath} (reference)`, `${formatPosition(blocks.referenceStart)} – ${formatPosition(blocks.referenceStart + blocks.referenceLength)}`]
+  }
+  const haplotype = walkIndex.haplotypes[row.haplotype]!
+  const title =
+    row.kind === 'structure' && row.count > 1
+      ? `${haplotype.key} and ${row.count - 1} more with this structure`
+      : haplotype.key
+  if (hit.kind === 'label') {
+    const count = structures[row.structure]?.haplotypes.length ?? 1
+    return row.kind === 'structure' && count > 1
+      ? [title, 'Click to list or hide its haplotypes']
+      : [title]
+  }
+  if (hit.kind === 'row') {
+    return [title, 'Sequence not on the reference here']
+  }
+  const block = row.blocks[hit.block]!
+  const i = block.index
+  const walk = haplotype.walks[blocks.walk[i]!]!
+  const hapStart = blocks.hapStart[i]!
+  const hapEnd = blocks.hapEnd[i]!
+  const length = hapEnd - hapStart
+  const onWalk =
+    walk.start !== null
+      ? `${walk.contig}:${chrom(walk.start + hapStart)}-${chrom(walk.start + hapEnd)}`
+      : `${walk.contig}, bases ${chrom(hapStart + 1)}-${chrom(hapEnd)} of the walk`
+  const overlapping = genes.filter(gene => gene.end > block.refStart && gene.start < block.refEnd)
+  const geneNames = overlapping.slice(0, 8).map(gene => gene.name).join(', ')
+  return [
+    title,
+    `${block.inverted ? 'Inverted' : 'Same orientation'}: ${onWalk}`,
+    `Follows ${referencePath} ${chrom(block.refStart)}-${chrom(block.refEnd)}`,
+    `${length.toLocaleString()} bp, ${Math.round((100 * blocks.matched[i]!) / Math.max(1, length))}% on nodes shared with the reference`,
+    ...(overlapping.length > 0
+      ? [`Genes: ${geneNames}${overlapping.length > 8 ? ` and ${overlapping.length - 8} more` : ''}`]
+      : []),
+  ]
+}
