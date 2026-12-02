@@ -27,7 +27,7 @@ import {
   type BubbleSet,
 } from './utils/bubbleGun'
 import { releaseHalSyntenyWorker } from './utils/halSynteny'
-import { geneInGraph, getGeneNodeMap } from './utils/geneNodes'
+import { cutOffSummary, geneInGraph, getGeneNodeMap } from './utils/geneNodes'
 import {
   type ColorScaleName,
   DEFAULT_COLOR_SCALE,
@@ -1690,13 +1690,7 @@ function App({ worker, onStopLayout }: AppProps) {
           // Genes the graph's edge cuts off, e.g. "PLG: 23%, 3′ end outside".
           cutOff: geneResult.map.genes.flatMap(gene => {
             const part = geneInGraph(geneResult.map, gene)
-            if (!part) return []
-            const percent = Math.round(
-              ((part.to - part.from + 1) / part.length) * 100,
-            )
-            const ends =
-              part.missing === 'both' ? 'both ends' : `${part.missing} end`
-            return [`${gene.name}: ${percent}%, ${ends} outside`]
+            return part ? [cutOffSummary(gene.name, part)] : []
           }),
         }
       : { message: geneResult.message }

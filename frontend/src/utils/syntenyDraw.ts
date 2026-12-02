@@ -190,6 +190,12 @@ function drawRow(
   for (const block of row.blocks) drawBlock(ctx, scene, viewport, row, block, lineY)
 }
 
+// Where the reference starts and ends on screen.
+function referenceSpanX(scene: SyntenyScene, viewport: SyntenyViewport): [number, number] {
+  const { referenceStart, referenceLength } = scene.blocks
+  return [toX(viewport, referenceStart), toX(viewport, referenceStart + referenceLength)]
+}
+
 // The reference span to highlight: a hovered gene's, or that of a hovered
 // block on a haplotype row.
 function highlightSpan(scene: SyntenyScene, viewport: SyntenyViewport): [number, number] | null {
@@ -310,6 +316,12 @@ function drawGenes(
   const lanes = scene.geneLanes
   if (!lanes) return
   const colors = theme(scene)
+  // Genes running past the reference's ends are cut off there.
+  const [spanLeft, spanRight] = referenceSpanX(scene, viewport)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(spanLeft, 0, spanRight - spanLeft, viewport.height)
+  ctx.clip()
   lanes.lanes.forEach((lane, l) => {
     const laneTop = genesTop + l * GENE_LANE_HEIGHT
     const glyphTop = laneTop + GENE_LABEL_HEIGHT
@@ -359,11 +371,13 @@ function drawGenes(
       ctx.fillStyle = hovered ? color : colors.text
       ctx.font = '10px system-ui, sans-serif'
       const name = gene.name
-      if (ctx.measureText(name).width <= Math.max(width, 60)) {
-        ctx.fillText(name, Math.max(left, LABEL_WIDTH + 2), laneTop + 9)
+      const shownLeft = Math.max(left, spanLeft)
+      if (ctx.measureText(name).width <= Math.max(Math.min(right, spanRight) - shownLeft, 60)) {
+        ctx.fillText(name, Math.max(shownLeft, LABEL_WIDTH + 2), laneTop + 9)
       }
     }
   })
+  ctx.restore()
   if (lanes.hidden > 0) {
     ctx.fillStyle = colors.muted
     ctx.font = '10px system-ui, sans-serif'
@@ -448,9 +462,11 @@ export function drawSynteny(
   if (span) {
     // A light band over the gene track, so the genes the span overlaps
     // stand out.
-    const x1 = toX(viewport, span[0])
+    const [spanLeft, spanRight] = referenceSpanX(scene, viewport)
+    const x1 = Math.max(spanLeft, toX(viewport, span[0]))
+    const x2 = Math.min(spanRight, toX(viewport, span[1]))
     ctx.fillStyle = colors.highlightBand
-    ctx.fillRect(x1, AXIS_HEIGHT, Math.max(2, toX(viewport, span[1]) - x1), referenceLine - BAND - AXIS_HEIGHT)
+    ctx.fillRect(x1, AXIS_HEIGHT, Math.max(2, x2 - x1), referenceLine - BAND - AXIS_HEIGHT)
   }
   drawGenes(ctx, scene, viewport, genesTop)
   drawRow(ctx, scene, viewport, scene.rows[0]!, referenceLine)
@@ -500,7 +516,9 @@ export function hitTest(
   }
   if (y < bottom) {
     if (x < LABEL_WIDTH) return null
-    if (scene.geneLanes && y >= genesTop) {
+    const { referenceStart, referenceLength } = scene.blocks
+    const onReference = bp >= referenceStart && bp <= referenceStart + referenceLength
+    if (scene.geneLanes && y >= genesTop && onReference) {
       const lane = scene.geneLanes.lanes[Math.floor((y - genesTop) / GENE_LANE_HEIGHT)]
       const tolerance = 3 * viewport.bpPerPx
       const gene = lane?.find(g => bp >= g.start - tolerance && bp <= g.end + tolerance)

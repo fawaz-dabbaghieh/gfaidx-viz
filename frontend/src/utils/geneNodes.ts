@@ -328,7 +328,16 @@ export function geneInGraph(
   map: GeneNodeMap,
   gene: GeneRecord,
 ): GeneInGraph | null {
-  const { start, end } = map.span
+  return geneInSpan(gene, map.span.start, map.span.end)
+}
+
+// The part of a gene inside [start, end) of its reference, or null when all
+// of it is.
+export function geneInSpan(
+  gene: GeneRecord,
+  start: number,
+  end: number,
+): GeneInGraph | null {
   const cutLeft = gene.start < start
   const cutRight = gene.end > end
   if (!cutLeft && !cutRight) return null
@@ -343,6 +352,13 @@ export function geneInGraph(
           ? '5′'
           : '3′',
   }
+}
+
+// "PLG: 23%, 3′ end outside", for lists of cut-off genes.
+export function cutOffSummary(name: string, part: GeneInGraph): string {
+  const percent = Math.round(((part.to - part.from + 1) / part.length) * 100)
+  const ends = part.missing === 'both' ? 'both ends' : `${part.missing} end`
+  return `${name}: ${percent}%, ${ends} outside`
 }
 
 // "Only bases 1–11,802 of 52,017 (23%) are in this graph; its 3′ end is

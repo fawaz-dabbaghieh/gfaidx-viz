@@ -1019,6 +1019,11 @@ body:has(.app.dark-mode) {
   pointer-events: none;
 }
 
+.help-icon-tooltip-wide {
+  max-width: 340px;
+  white-space: pre-line;
+}
+
 .secondary-button {
   padding: 8px 12px;
   border: 1px solid #ccc;
@@ -2553,6 +2558,62 @@ canvas {
 
 .synteny-hint {
   margin: 0;
+}
+
+.synteny-method-toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.synteny-method {
+  max-width: 860px;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f9fafb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.synteny-method h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.synteny-method ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.synteny-method li + li {
+  margin-top: 6px;
+}
+
+.synteny-method p {
+  margin: 8px 0 0;
+  color: #555;
+}
+
+.app.dark-mode .synteny-method-toggle {
+  color: #93c5fd;
+}
+
+.app.dark-mode .synteny-method {
+  border-color: #444;
+  background: #242424;
+}
+
+.app.dark-mode .synteny-method p {
+  color: #bbb;
+}
+
+.app.dark-mode .synteny-method a {
+  color: #93c5fd;
 }
 
 .synteny-scroll {

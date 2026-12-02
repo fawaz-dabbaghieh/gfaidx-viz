@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Graph } from '../types'
 import { type ColorScaleName, colorScaleGradient, colorScaleStops } from '../utils/colorScales'
+import { cutOffSummary, describeGeneInGraph, geneInSpan } from '../utils/geneNodes'
 import type { GeneRecord } from '../utils/geneTrackBed'
 import { chainAnchors } from '../utils/halSynteny'
+import { HelpIcon } from './HelpIcon'
 import {
   DEFAULT_SYNTENY_SETTINGS,
   type StructureOrder,
@@ -110,6 +112,7 @@ export function SyntenyView({
     maxAnchorDistance: String(DEFAULT_SYNTENY_SETTINGS.maxAnchorDistance / 1000),
   })
   const [order, setOrder] = useState<StructureOrder>('similar')
+  const [showMethod, setShowMethod] = useState(false)
   const [result, setResult] = useState<{ key: string; blocks: SyntenyBlocks } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
@@ -219,6 +222,16 @@ export function SyntenyView({
       3,
     )
   }, [blocks, genes, genesShown, view.bpPerPx])
+  // Genes the graph's edge cuts off, e.g. "PLG: 23%, 3′ end outside".
+  const cutOffGenes = useMemo(() => {
+    if (!blocks || !genesShown) return []
+    const start = blocks.referenceStart
+    const end = start + blocks.referenceLength
+    return genes.flatMap(gene => {
+      const part = gene.end > start && gene.start < end ? geneInSpan(gene, start, end) : null
+      return part ? [cutOffSummary(gene.name, part)] : []
+    })
+  }, [blocks, genes, genesShown])
 
   const scene: SyntenyScene | null = useMemo(
     () =>
@@ -370,13 +383,15 @@ export function SyntenyView({
       <div className="synteny-controls">
         <label>
           Order
+          <HelpIcon wide text={ORDER_HELP} />
           <select value={order} onChange={e => setOrder(e.target.value as StructureOrder)}>
             <option value="similar">Similar structures together</option>
             <option value="shared">Most shared with the reference first</option>
           </select>
         </label>
-        <label title="halSynteny's minBlockSize: shorter blocks (on the haplotype or the reference) are left out">
+        <label>
           Min. block (kb)
+          <HelpIcon wide text={MIN_BLOCK_HELP} />
           <input
             className="control-input synteny-number"
             inputMode="decimal"
@@ -386,8 +401,9 @@ export function SyntenyView({
             onKeyDown={e => e.key === 'Enter' && commitSettings()}
           />
         </label>
-        <label title="halSynteny's maxAnchorDistance: differences shorter than this, on both the haplotype and the reference, are bridged">
+        <label>
           Max. gap (kb)
+          <HelpIcon wide text={MAX_GAP_HELP} />
           <input
             className="control-input synteny-number"
             inputMode="decimal"
@@ -425,11 +441,25 @@ export function SyntenyView({
         {!genesShown && genes.length > 0 && (
           <span className="synteny-legend-note">Genes are annotated on {genesReferencePath} only.</span>
         )}
+        {cutOffGenes.length > 0 && (
+          <span className="synteny-legend-note">
+            Cut off by the graph's edge, so only part is drawn: {cutOffGenes.join('; ')}.
+          </span>
+        )}
       </div>
       <div className="control-hint synteny-hint">
         Ctrl/⌘ + scroll to zoom, drag to pan, double-click to fit. Click a structure to list its haplotypes. Blocks
-        from halSynteny (Krasheninnikova et al. 2020).
+        from halSynteny (Krasheninnikova et al. 2020).{' '}
+        <button
+          type="button"
+          className="synteny-method-toggle"
+          aria-expanded={showMethod}
+          onClick={() => setShowMethod(!showMethod)}
+        >
+          {showMethod ? 'Hide how the blocks are found' : 'How are the blocks found?'}
+        </button>
       </div>
+      {showMethod && <SyntenyMethod />}
       <div
         className="synteny-scroll"
         style={{ height, width }}
@@ -490,6 +520,74 @@ export function SyntenyView({
   )
 }
 
+const ORDER_HELP =
+  'How the structure rows are ordered.\n\n' +
+  'Similar structures together: from the reference down, each next row is the structure most like the row ' +
+  'above (the share of their reference span that their blocks follow in the same order), so neighbouring ' +
+  'rows differ little and ribbons stay short.\n\n' +
+  'Most shared with the reference first: rows sorted by how much of their sequence is on nodes shared with ' +
+  'the reference, the closest on top and the most divergent at the bottom.'
+
+const MIN_BLOCK_HELP =
+  'The shortest block kept: a chain of anchors must span at least this on both the haplotype and the ' +
+  "reference (halSynteny's minBlockSize, default 5 kb).\n\n" +
+  'Lower: shorter features show up (small inversions, short copies, pieces of a rearrangement), with more ' +
+  'blocks, ribbons and structures. Very low values can let short chains in repeats pair a haplotype with ' +
+  'another copy on the reference.\n\n' +
+  'Higher: a cleaner view of the large changes. Anything shorter is left out and drawn as grey sequence not ' +
+  "on the reference, so an inversion shorter than this won't show as one."
+
+const MAX_GAP_HELP =
+  'How far apart two anchors can be, on both the haplotype and the reference, and still be chained into one ' +
+  "block (halSynteny's maxAnchorDistance, default 5 kb). Insertions, deletions and unaligned stretches " +
+  'shorter than this are bridged.\n\n' +
+  'Lower: smaller insertions and deletions show as breaks between blocks, with more, shorter blocks and more ' +
+  'structures.\n\n' +
+  'Higher: larger ones are bridged, with fewer, longer blocks and fewer structures, but changes shorter than ' +
+  'this no longer show.\n\n' +
+  "It also sets how closely haplotypes must match to share a structure: their blocks' positions and their " +
+  'own sequence are compared rounded to this.'
+
+// How the Structure view's blocks are found, opened from the hint line.
+function SyntenyMethod() {
+  return (
+    <div className="synteny-method">
+      <h4>How the blocks are found</h4>
+      <ol>
+        <li>
+          <strong>Anchors, from the graph.</strong> For each haplotype, every run of nodes it walks one after another
+          just as the reference does (or in reverse order and orientation, for an inverted stretch) is an anchor: a
+          stretch of the haplotype identical to a stretch of the reference. A SNP or other variant ends an anchor,
+          since the haplotype takes a different node there. A node the reference passes more than once gives one
+          anchor per pass.
+        </li>
+        <li>
+          <strong>Blocks, by halSynteny.</strong> Two anchors can be chained when they are on the same strand, in the
+          same order on the haplotype and on the reference, and less than <em>Max. gap</em> apart on both. halSynteny
+          takes the chain with the most anchored bases as a block, then the heaviest chain of the anchors left, and
+          so on, keeping a chain only if it spans at least <em>Min. block</em> on both the haplotype and the
+          reference. So SNPs and small indels inside a block are bridged, while larger insertions, deletions,
+          inversions and rearrangements start a new block. Haplotype sequence in no block is drawn as a grey line.
+        </li>
+        <li>
+          <strong>Structures.</strong> Haplotypes whose blocks match in order, orientation and reference span, and
+          whose own sequence before, between and after the blocks matches too (positions rounded to{' '}
+          <em>Max. gap</em>), share a structure and are drawn as one row. Click a row's label to list its haplotypes.
+        </li>
+      </ol>
+      <p>
+        halSynteny's chaining code is used unchanged from the HAL toolkit (MIT license), compiled to WebAssembly;
+        only its input, the anchors, comes from the graph instead of a HAL alignment. Krasheninnikova K, Diekhans M,
+        Armstrong J, Dievskii A, Paten B, O'Brien S. halSynteny: a fast, easy-to-use conserved synteny block
+        construction method for multiple whole-genome alignments. <em>GigaScience</em> 9(6): giaa047 (2020).{' '}
+        <a href="https://doi.org/10.1093/gigascience/giaa047" target="_blank" rel="noreferrer">
+          doi:10.1093/gigascience/giaa047
+        </a>
+      </p>
+    </div>
+  )
+}
+
 function describeHit(
   scene: SyntenyScene,
   walkIndex: WalkIndex,
@@ -502,17 +600,20 @@ function describeHit(
   const chrom = (bp: number) => Math.round(bp).toLocaleString()
   if (hit.kind === 'gene') {
     const gene = hit.gene
+    // Of a cut-off gene, only the part in the graph can be followed.
+    const part = geneInSpan(gene, blocks.referenceStart, blocks.referenceStart + blocks.referenceLength)
     const { full, partial, none } = spanCoverage(
       blocks,
       structures.flatMap(structure => structure.haplotypes),
-      gene.start,
-      gene.end,
+      Math.max(gene.start, blocks.referenceStart),
+      Math.min(gene.end, blocks.referenceStart + blocks.referenceLength),
     )
     return [
       `${gene.name} (${gene.strand ?? '?'})`,
       `${gene.chrom}:${chrom(gene.start)}-${chrom(gene.end)}`,
       `${(gene.end - gene.start).toLocaleString()} bp${gene.exons ? `, ${gene.exons.length} exons` : ''}`,
-      `Haplotypes following it: ${full} fully, ${partial} partly, ${none} not at all`,
+      ...(part ? [describeGeneInGraph(part)] : []),
+      `Haplotypes following ${part ? 'that part' : 'it'}: ${full} fully, ${partial} partly, ${none} not at all`,
     ]
   }
   const row = rows[hit.row]!

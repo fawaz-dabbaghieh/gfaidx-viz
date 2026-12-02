@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 
 interface HelpIconProps {
   text: string
+  // A wider tooltip for longer text, with blank lines kept as paragraph
+  // breaks.
+  wide?: boolean
 }
 
 interface TooltipPosition {
@@ -21,7 +24,7 @@ interface TooltipPosition {
 // overflow - a CSS-anchored tooltip would get cut off there.
 const VIEWPORT_MARGIN = 8
 
-export function HelpIcon({ text }: HelpIconProps) {
+export function HelpIcon({ text, wide = false }: HelpIconProps) {
   const iconRef = useRef<HTMLSpanElement>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const [position, setPosition] = useState<TooltipPosition | null>(null)
@@ -88,7 +91,7 @@ export function HelpIcon({ text }: HelpIconProps) {
         createPortal(
           <span
             ref={tooltipRef}
-            className="help-icon-tooltip"
+            className={wide ? 'help-icon-tooltip help-icon-tooltip-wide' : 'help-icon-tooltip'}
             role="tooltip"
             style={{
               top: position.top,
