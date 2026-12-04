@@ -2,7 +2,16 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { GeneRecord } from './geneTrackBed'
 import { type ChainAnchors, type ChainedBlocks, type SyntenyBlocks, buildSyntenyBlocks, findWalk, groupStructures } from './syntenyBlocks'
 import { type SyntenyScene, LABEL_WIDTH, hitTest } from './syntenyDraw'
-import { blockX, packGenes, ribbonShapes, rowsExtent, spanCoverage, syntenyRows } from './syntenyLayout'
+import {
+  blockX,
+  findHaplotypes,
+  matchRow,
+  packGenes,
+  ribbonShapes,
+  rowsExtent,
+  spanCoverage,
+  syntenyRows,
+} from './syntenyLayout'
 import { graphFrom, tsv } from './testFixtures'
 import { compareToReference, getWalkIndex } from './walkIndex'
 
@@ -75,6 +84,27 @@ describe('syntenyRows', () => {
   })
 })
 
+describe('findHaplotypes', () => {
+  it('finds haplotypes by name or path in row order, on their own row or their structure\'s', async () => {
+    const { walkIndex, blocks, structures } = await setup()
+    const key = (h: number) => walkIndex.haplotypes[h]!.key
+    const same = findHaplotypes(walkIndex, blocks.reference.haplotype, structures, ' same')
+    expect(same.map(match => key(match.haplotype))).toEqual(['SAME#1', 'SAME2#1'])
+    const second = same[1]!
+    expect(second.structure).toBe(same[0]!.structure)
+    // Collapsed: the structure's row; expanded: the haplotype's own.
+    const collapsed = syntenyRows(blocks, walkIndex, structures, new Set())
+    expect(matchRow(collapsed, second)).toBe(second.structure + 1)
+    const expanded = syntenyRows(blocks, walkIndex, structures, new Set([second.structure]))
+    expect(expanded[matchRow(expanded, second)]).toMatchObject({ kind: 'haplotype', haplotype: second.haplotype })
+    // Path names count too; the reference is row 0.
+    const ref = findHaplotypes(walkIndex, blocks.reference.haplotype, structures, 'ref#0#CHR1')
+    expect(ref).toEqual([{ haplotype: blocks.reference.haplotype, structure: -1 }])
+    expect(matchRow(collapsed, ref[0]!)).toBe(0)
+    expect(findHaplotypes(walkIndex, blocks.reference.haplotype, structures, '  ')).toEqual([])
+  })
+})
+
 describe('packGenes', () => {
   const gene = (name: string, start: number, end: number): GeneRecord => ({
     chrom: 'chr1', start, end, name, score: '0', strand: '+', lineNumber: 0,
@@ -117,5 +147,39 @@ describe('hitTest', () => {
       if (hit?.kind === 'block' && hit.row === 1) found = hit
     }
     expect(found).toEqual({ kind: 'block', row: 1, block: 0 })
+  })
+
+  it('tells a stretch in no block from the break between two walks', async () => {
+    // SPLIT comes as two walks of contig c, 200 bp of it left out between.
+    const walkIndex = getWalkIndex(graphFrom(tsv([
+      ...nodes.map(n),
+      n('p1'),
+      n('p2'),
+      `W REF 0 chr1 1000 2000 >${nodes.join('>')}`,
+      `W PRE 1 c 0 1200 >p1>p2>${nodes.join('>')}`,
+      'W SPLIT 1 c 0 400 >n1>n2>n3>n4',
+      'W SPLIT 1 c 600 1000 >n7>n8>n9>n10',
+    ])))
+    const blocks = await buildSyntenyBlocks(walkIndex, findWalk(walkIndex, 'REF#0#chr1')!, { minBlockSize: 150, maxAnchorDistance: 50 }, chain)
+    const shared = compareToReference(walkIndex, 'REF#0#chr1')!.sharedBp
+    const rows = syntenyRows(blocks, walkIndex, groupStructures(blocks, walkIndex, shared, 50), new Set())
+    const scene: SyntenyScene = {
+      blocks, rows, labels: rows.map(() => ''), geneLanes: null,
+      stops: [[0, 0, 0], [255, 255, 255]], isDarkMode: false, minOverlap: 15,
+    }
+    const viewport = { width: LABEL_WIDTH + 1000, height: 400, scrollTop: 0, xStart: 500, bpPerPx: 5, hover: null }
+    const hits = []
+    for (let y = 0; y < 300; y++) {
+      for (let x = LABEL_WIDTH; x < viewport.width; x += 2) {
+        const hit = hitTest(scene, viewport, x, y)
+        if (hit?.kind === 'row' || hit?.kind === 'break') hits.push(hit)
+      }
+    }
+    const key = (r: number) => walkIndex.haplotypes[rows[r]!.haplotype]!.key
+    // PRE's own 200 bp, before its block.
+    expect(hits.find(hit => hit.kind === 'row' && key(hit.row) === 'PRE#1')).toMatchObject({ walk: 0, from: 0, to: 200 })
+    const breaks = hits.filter(hit => hit.kind === 'break')
+    expect(breaks.length).toBeGreaterThan(0)
+    expect(breaks.every(hit => key(hit.row) === 'SPLIT#1' && hit.walk === 1)).toBe(true)
   })
 })

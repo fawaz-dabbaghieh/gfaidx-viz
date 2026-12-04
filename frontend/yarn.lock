@@ -1153,6 +1153,11 @@ supports-color@^7.1.0:
   dependencies:
     has-flag "^4.0.0"
 
+svgcanvas@2.6.0:
+  version "2.6.0"
+  resolved "https://registry.npmjs.org/svgcanvas/-/svgcanvas-2.6.0.tgz"
+  integrity sha512-H/2iVTLyuLxbLNYArnTaR8RmCR7fi8Gx7Hul7+lnPcN/b6AXLS56iVzUudgfMmkKrF9+GvXm+YJlT9Tg4eIj3A==
+
 tabbable@^6.0.0:
   version "6.3.0"
   resolved "https://registry.npmjs.org/tabbable/-/tabbable-6.3.0.tgz"

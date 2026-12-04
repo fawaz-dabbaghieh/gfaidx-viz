@@ -1,4 +1,4 @@
-import { Fragment, useRef } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import type { GraphNode } from '../types'
 import { BUBBLE_TYPE_LABELS, type Bubble, bubbleId } from '../utils/bubbleGun'
 import type { EdgePathGroup } from '../utils/displayGraph'
@@ -57,13 +57,21 @@ interface SelectionInfoPanelProps {
   maxWidth: number
   onWidthChange?: (width: number) => void
   height: number
-  getPathColor: (pathName: string) => string
-  isPathVisible: (pathName: string) => boolean
+  // What to click for details, shown while nothing is selected.
+  emptyHint?: string
+  // For a node's or connection's paths (the Structure view shows only genes).
+  getPathColor?: (pathName: string) => string
+  isPathVisible?: (pathName: string) => boolean
   onUseAsStartNode?: (nodeName: string) => void
   highlightedBubble?: number | null
   onHighlightBubble?: (bubbleIndex: number | null) => void
-  // Opens a gene from a node's gene line.
+  // The genes in the graph, listed while nothing is selected; partial ones
+  // run past the graph's edge.
+  genes?: { gene: GeneRecord; partial: boolean }[]
+  // Opens a gene from a node's gene line or the gene list.
   onSelectGene?: (gene: GeneRecord) => void
+  // Closes the gene, back to the node it was opened from or the list.
+  onCloseGene?: () => void
   onGenePartsChange?: (parts: ReadonlySet<string>) => void
   // Undefined when nothing of the gene is outlined.
   onZoomToGenePick?: () => void
@@ -99,16 +107,21 @@ export function SelectionInfoPanel({
   maxWidth,
   onWidthChange,
   height,
-  getPathColor,
-  isPathVisible,
+  emptyHint = 'Click a node, connection, or gene to see its details here.',
+  getPathColor = () => '#888',
+  isPathVisible = () => true,
   onUseAsStartNode,
   highlightedBubble = null,
   onHighlightBubble,
+  genes = [],
   onSelectGene,
+  onCloseGene,
   onGenePartsChange,
   onZoomToGenePick,
 }: SelectionInfoPanelProps) {
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
+  // Kept here so it survives opening a gene and coming back.
+  const [geneFilter, setGeneFilter] = useState('')
 
   // The panel sits right of the canvas, so dragging the handle left widens it.
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -151,9 +164,15 @@ export function SelectionInfoPanel({
       />
       <aside className="selection-info-panel" style={{ width, height }}>
         {!selection && (
-          <div className="selection-info-empty">
-            Click a node, connection, or gene to see its details here.
-          </div>
+          <div className="selection-info-empty">{emptyHint}</div>
+        )}
+        {!selection && onSelectGene && genes.length > 0 && (
+          <GeneList
+            genes={genes}
+            filter={geneFilter}
+            onFilterChange={setGeneFilter}
+            onSelect={onSelectGene}
+          />
         )}
 
         {selection?.kind === 'node' && (
@@ -263,6 +282,7 @@ export function SelectionInfoPanel({
         {selection?.kind === 'gene' && (
           <GeneDetails
             selection={selection}
+            onClose={onCloseGene}
             onPartsChange={onGenePartsChange}
             onZoom={onZoomToGenePick}
           />
@@ -437,12 +457,61 @@ function codingLength(gene: GeneRecord): number | null {
   )
 }
 
+// The genes in the graph, to open one without finding it on the canvas (a
+// force-directed layout has no gene track to click).
+function GeneList({
+  genes,
+  filter,
+  onFilterChange,
+  onSelect,
+}: {
+  genes: { gene: GeneRecord; partial: boolean }[]
+  filter: string
+  onFilterChange: (filter: string) => void
+  onSelect: (gene: GeneRecord) => void
+}) {
+  const needle = filter.trim().toLowerCase()
+  const shown = genes
+    .map((entry, index) => ({ ...entry, index }))
+    .filter(({ gene }) => !needle || gene.name.toLowerCase().includes(needle))
+  return (
+    <div className="selection-info-section">
+      <h5>Genes in this graph ({genes.length.toLocaleString()})</h5>
+      <input
+        type="search"
+        className="gene-list-filter"
+        placeholder="Filter by name"
+        value={filter}
+        onChange={event => onFilterChange(event.target.value)}
+      />
+      {shown.map(({ gene, partial, index }) => (
+        <button
+          key={index}
+          type="button"
+          className="gene-list-row"
+          title={`${gene.chrom}:${gene.start.toLocaleString()}-${gene.end.toLocaleString()}`}
+          onClick={() => onSelect(gene)}
+        >
+          <span className="gene-list-name">{gene.name}</span>
+          {partial && <span className="gene-list-note">partial</span>}
+          {gene.strand && <span className="gene-list-strand">{gene.strand}</span>}
+        </button>
+      ))}
+      {shown.length === 0 && (
+        <div className="selection-info-subtitle">No gene matches.</div>
+      )}
+    </div>
+  )
+}
+
 function GeneDetails({
   selection,
+  onClose,
   onPartsChange,
   onZoom,
 }: {
   selection: Extract<SelectionInfo, { kind: 'gene' }>
+  onClose?: () => void
   onPartsChange?: (parts: ReadonlySet<string>) => void
   onZoom?: () => void
 }) {
@@ -461,6 +530,11 @@ function GeneDetails({
 
   return (
     <>
+      {onClose && (
+        <button type="button" className="selection-gene-link gene-back" onClick={onClose}>
+          ← Back
+        </button>
+      )}
       <h4 title={gene.name}>{gene.name}</h4>
       {source && <div className="selection-info-subtitle">{source}</div>}
       <dl className="selection-info-fields">

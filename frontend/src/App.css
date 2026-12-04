@@ -782,6 +782,14 @@ body:has(.app.dark-mode) {
   padding: 15px;
 }
 
+/* The view not shown (Graph or Structure): still laid out, so it keeps its
+   scroll positions, but takes no space and can't be seen or clicked. */
+.view-hidden {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .app.dark-mode .stats-panel,
 .app.dark-mode .visualization-section {
   background: #2a2a2a;
@@ -1381,6 +1389,18 @@ input[type='checkbox'] {
 
 .node-locator-form .node-locator-input {
   width: 220px;
+}
+
+.figure-export {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.figure-export-format {
+  padding: 6px 4px;
+  font-size: 13px;
 }
 
 .node-locator-button {
@@ -2249,6 +2269,56 @@ canvas {
   color: #7fb2ff;
 }
 
+.gene-back {
+  margin-bottom: 6px;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+/* The empty panel's list of the graph's genes */
+.gene-list-filter {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 3px 6px;
+}
+
+.gene-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gene-list-row:hover {
+  background: rgba(0, 102, 204, 0.1);
+}
+
+.app.dark-mode .gene-list-row:hover {
+  background: rgba(127, 178, 255, 0.15);
+}
+
+.gene-list-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gene-list-note,
+.gene-list-strand {
+  opacity: 0.65;
+}
+
 .gene-part-row {
   display: flex;
   align-items: center;
@@ -2536,6 +2606,23 @@ canvas {
   color: #555;
 }
 
+.synteny-search {
+  width: 150px;
+  padding: 3px 6px;
+}
+
+.synteny-search-result {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #555;
+}
+
+.synteny-search-result button {
+  padding: 1px 7px;
+  font-size: 12px;
+}
+
 .synteny-legend {
   display: flex;
   flex-wrap: wrap;
@@ -2658,6 +2745,7 @@ canvas {
 }
 
 .app.dark-mode .synteny-status,
+.app.dark-mode .synteny-search-result,
 .app.dark-mode .synteny-legend,
 .app.dark-mode .synteny-legend-note {
   color: #bbb;

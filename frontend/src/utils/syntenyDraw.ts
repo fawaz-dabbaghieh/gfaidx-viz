@@ -4,6 +4,8 @@
 // is under the mouse from the same geometry.
 
 import type { Rgb } from './colorRamp'
+import type { FigureTheme } from './figureExport'
+import { GENE_MINUS_COLOR, GENE_PLUS_COLOR } from './geneNodes'
 import type { GeneRecord } from './geneTrackBed'
 import type { RowBlock, SyntenyBlocks } from './syntenyBlocks'
 import {
@@ -36,6 +38,13 @@ export interface SyntenyScene {
   stops: Rgb[]
   isDarkMode: boolean
   minOverlap: number
+  // Rows with a haplotype found by name, and the one the search is on (-1:
+  // none).
+  found?: { rows: ReadonlySet<number>; current: number } | null
+  // The gene open in the info panel, and the reference intervals of its
+  // ticked parts, highlighted until unticked.
+  selectedGene?: GeneRecord | null
+  picked?: [number, number][] | null
 }
 
 export interface SyntenyViewport {
@@ -51,7 +60,10 @@ export interface SyntenyViewport {
 
 export type SyntenyHit =
   | { kind: 'block'; row: number; block: number }
-  | { kind: 'row'; row: number }
+  // A stretch of the row's walk `walk` in no block, from and to in bp along
+  // the row; or the break between walks walk - 1 and walk.
+  | { kind: 'row'; row: number; walk: number; from: number; to: number }
+  | { kind: 'break'; row: number; walk: number }
   | { kind: 'label'; row: number }
   | { kind: 'gene'; gene: GeneRecord }
 
@@ -76,6 +88,13 @@ export function headerHeight(scene: SyntenyScene): number {
 // The y of row r's line on screen (r >= 1).
 function rowLineY(scene: SyntenyScene, viewport: SyntenyViewport, r: number): number {
   return headerLayout(scene).bottom + RIBBON_SPACE + BAND + (r - 1) * ROW_PITCH - viewport.scrollTop
+}
+
+// The scroll position that puts row r (r >= 1) in the middle of the rows
+// below the header, in a view `height` px tall.
+export function rowScrollTop(scene: SyntenyScene, r: number, height: number): number {
+  const bottom = headerLayout(scene).bottom
+  return Math.max(0, RIBBON_SPACE + BAND + (r - 1) * ROW_PITCH - (height - bottom) / 2)
 }
 
 const toX = (viewport: SyntenyViewport, bp: number) =>
@@ -122,8 +141,14 @@ function referenceGradient(
 
 function theme(scene: SyntenyScene) {
   return scene.isDarkMode
-    ? { background: '#1a1a1a', text: '#e0e0e0', muted: '#9a9a9a', line: '#6b7280', grid: '#333', hatch: 'rgba(0,0,0,0.6)', hover: '#ffd54f', headerRule: '#444', highlight: 'rgba(255,213,79,0.5)', highlightBand: 'rgba(255,213,79,0.12)' }
-    : { background: '#ffffff', text: '#222', muted: '#666', line: '#9ca3af', grid: '#e5e7eb', hatch: 'rgba(255,255,255,0.75)', hover: '#b45309', headerRule: '#ddd', highlight: 'rgba(245,158,11,0.55)', highlightBand: 'rgba(245,158,11,0.12)' }
+    ? { background: '#1a1a1a', text: '#e0e0e0', muted: '#9a9a9a', line: '#6b7280', grid: '#333', hatch: 'rgba(0,0,0,0.6)', hover: '#ffd54f', headerRule: '#444', highlight: 'rgba(255,213,79,0.5)', highlightBand: 'rgba(255,213,79,0.12)', found: 'rgba(255,213,79,0.1)', foundCurrent: 'rgba(255,213,79,0.22)' }
+    : { background: '#ffffff', text: '#222', muted: '#666', line: '#9ca3af', grid: '#e5e7eb', hatch: 'rgba(255,255,255,0.75)', hover: '#b45309', headerRule: '#ddd', highlight: 'rgba(245,158,11,0.55)', highlightBand: 'rgba(245,158,11,0.12)', found: 'rgba(245,158,11,0.1)', foundCurrent: 'rgba(245,158,11,0.25)' }
+}
+
+// The view's background and text colors, for an exported figure's legends.
+export function syntenyFigureTheme(scene: SyntenyScene): FigureTheme {
+  const { background, text, muted } = theme(scene)
+  return { background, text, muted }
 }
 
 function drawBlock(
@@ -196,16 +221,17 @@ function referenceSpanX(scene: SyntenyScene, viewport: SyntenyViewport): [number
   return [toX(viewport, referenceStart), toX(viewport, referenceStart + referenceLength)]
 }
 
-// The reference span to highlight: a hovered gene's, or that of a hovered
-// block on a haplotype row.
-function highlightSpan(scene: SyntenyScene, viewport: SyntenyViewport): [number, number] | null {
+// The reference spans to highlight: the open gene's ticked parts, and a
+// hovered gene's span or that of a hovered block on a haplotype row.
+function highlightSpans(scene: SyntenyScene, viewport: SyntenyViewport): [number, number][] {
+  const spans = [...(scene.picked ?? [])]
   const hover = viewport.hover
-  if (hover?.kind === 'gene') return [hover.gene.start, hover.gene.end]
+  if (hover?.kind === 'gene') spans.push([hover.gene.start, hover.gene.end])
   if (hover?.kind === 'block' && hover.row > 0) {
     const block = scene.rows[hover.row]!.blocks[hover.block]!
-    return [block.refStart, block.refEnd]
+    spans.push([block.refStart, block.refEnd])
   }
-  return null
+  return spans
 }
 
 // Marks the part of each of a row's blocks that follows the reference span.
@@ -233,6 +259,33 @@ function drawHighlight(
     ctx.lineWidth = 1.5
     ctx.strokeRect(x, top, width, BAND + 4)
   }
+}
+
+// A band behind row r from x1 to x2 if it has a haplotype found by name,
+// stronger (and outlined, if `outline`) for the one the search is on.
+function drawFoundBand(
+  ctx: CanvasRenderingContext2D,
+  scene: SyntenyScene,
+  r: number,
+  lineY: number,
+  x1: number,
+  x2: number,
+  outline = false,
+) {
+  const found = scene.found
+  if (!found?.rows.has(r)) return
+  const colors = theme(scene)
+  const top = lineY - BAND - 4
+  const height = 2 * BAND + 8
+  if (outline) {
+    if (found.current !== r) return
+    ctx.strokeStyle = colors.hover
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(x1 + 0.75, top, x2 - x1 - 1.5, height)
+    return
+  }
+  ctx.fillStyle = found.current === r ? colors.foundCurrent : colors.found
+  ctx.fillRect(x1, top, x2 - x1, height)
 }
 
 function drawRibbons(
@@ -331,8 +384,9 @@ function drawGenes(
       const right = toX(viewport, gene.end)
       if (right < LABEL_WIDTH || left > viewport.width) continue
       const width = Math.max(1, right - left)
-      const hovered = viewport.hover?.kind === 'gene' && viewport.hover.gene === gene
-      const color = hovered ? '#f0a500' : gene.strand === '-' ? '#c2554d' : '#3f7fbf'
+      const hovered =
+        (viewport.hover?.kind === 'gene' && viewport.hover.gene === gene) || scene.selectedGene === gene
+      const color = hovered ? '#f0a500' : gene.strand === '-' ? GENE_MINUS_COLOR : GENE_PLUS_COLOR
       ctx.fillStyle = color
       if (gene.exons && width >= 6) {
         // Genome-browser style, as in the graph view's gene track: a thin
@@ -430,14 +484,17 @@ export function drawSynteny(
   ctx.rect(LABEL_WIDTH, bottom, viewport.width - LABEL_WIDTH, viewport.height - bottom)
   ctx.clip()
   for (let r = first; r <= last; r++) {
+    drawFoundBand(ctx, scene, r, rowLineY(scene, viewport, r), LABEL_WIDTH, viewport.width)
+  }
+  for (let r = first; r <= last; r++) {
     const upperY = r === 1 ? referenceLine : rowLineY(scene, viewport, r - 1)
     drawRibbons(ctx, scene, viewport, scene.rows[r - 1]!, upperY, scene.rows[r]!, rowLineY(scene, viewport, r))
   }
   for (let r = first; r <= last; r++) {
     drawRow(ctx, scene, viewport, scene.rows[r]!, rowLineY(scene, viewport, r))
   }
-  const span = highlightSpan(scene, viewport)
-  if (span) {
+  const spans = highlightSpans(scene, viewport)
+  for (const span of spans) {
     for (let r = first; r <= last; r++) {
       drawHighlight(ctx, scene, viewport, scene.rows[r]!, rowLineY(scene, viewport, r), span)
     }
@@ -446,36 +503,42 @@ export function drawSynteny(
   ctx.fillStyle = colors.background
   ctx.fillRect(0, bottom, LABEL_WIDTH, viewport.height - bottom)
   for (let r = first; r <= last; r++) {
+    const lineY = rowLineY(scene, viewport, r)
+    drawFoundBand(ctx, scene, r, lineY, 0, LABEL_WIDTH)
     const hovered = viewport.hover !== null && 'row' in viewport.hover && viewport.hover.row === r
-    drawLabel(ctx, scene, scene.labels[r]!, rowLineY(scene, viewport, r), scene.rows[r]!.kind === 'structure', hovered)
+    const current = scene.found?.current === r
+    drawLabel(ctx, scene, scene.labels[r]!, lineY, scene.rows[r]!.kind === 'structure' || current, hovered || current)
+    drawFoundBand(ctx, scene, r, lineY, 0, viewport.width, true)
   }
   ctx.restore()
 
   // The header, over anything scrolled under it.
   ctx.fillStyle = colors.background
   ctx.fillRect(0, 0, viewport.width, bottom)
+  drawFoundBand(ctx, scene, 0, referenceLine, 0, viewport.width)
   ctx.save()
   ctx.beginPath()
   ctx.rect(LABEL_WIDTH, 0, viewport.width - LABEL_WIDTH, bottom)
   ctx.clip()
   drawAxis(ctx, scene, viewport)
-  if (span) {
-    // A light band over the gene track, so the genes the span overlaps
-    // stand out.
-    const [spanLeft, spanRight] = referenceSpanX(scene, viewport)
+  // A light band over the gene track, so the genes a span overlaps stand
+  // out.
+  const [spanLeft, spanRight] = referenceSpanX(scene, viewport)
+  ctx.fillStyle = colors.highlightBand
+  for (const span of spans) {
     const x1 = Math.max(spanLeft, toX(viewport, span[0]))
     const x2 = Math.min(spanRight, toX(viewport, span[1]))
-    ctx.fillStyle = colors.highlightBand
     ctx.fillRect(x1, AXIS_HEIGHT, Math.max(2, x2 - x1), referenceLine - BAND - AXIS_HEIGHT)
   }
   drawGenes(ctx, scene, viewport, genesTop)
   drawRow(ctx, scene, viewport, scene.rows[0]!, referenceLine)
-  if (span) drawHighlight(ctx, scene, viewport, scene.rows[0]!, referenceLine, span)
+  for (const span of spans) drawHighlight(ctx, scene, viewport, scene.rows[0]!, referenceLine, span)
   ctx.restore()
   if (scene.geneLanes && scene.geneLanes.lanes.length > 0) {
     drawLabel(ctx, scene, 'Genes', genesTop + GENE_LABEL_HEIGHT + GENE_GLYPH_HEIGHT / 2 - 4, false, false)
   }
-  drawLabel(ctx, scene, scene.labels[0]!, referenceLine, true, false)
+  drawLabel(ctx, scene, scene.labels[0]!, referenceLine, true, scene.found?.current === 0)
+  drawFoundBand(ctx, scene, 0, referenceLine, 0, viewport.width, true)
   ctx.fillStyle = colors.headerRule
   ctx.fillRect(0, bottom + 2, viewport.width, 1)
 
@@ -495,6 +558,30 @@ export function drawSynteny(
   }
 }
 
+// Outside a row's blocks: the stretch of a walk between the blocks either
+// side (or the walk's ends), or the break between two walks.
+function walkHit(
+  row: SyntenyRow,
+  r: number,
+  position: number,
+  spans: [number, number][],
+): SyntenyHit | null {
+  const walk = row.walkStarts.findIndex(
+    (start, w) => position >= start && position <= row.walkEnds[w]!,
+  )
+  if (walk < 0) {
+    const next = row.walkStarts.findIndex(start => start > position)
+    return next > 0 ? { kind: 'break', row: r, walk: next } : null
+  }
+  let from = row.walkStarts[walk]!
+  let to = row.walkEnds[walk]!
+  for (const [start, end] of spans) {
+    if (end <= position) from = Math.max(from, end)
+    if (start >= position) to = Math.min(to, start)
+  }
+  return { kind: 'row', row: r, walk, from, to }
+}
+
 export function hitTest(
   scene: SyntenyScene,
   viewport: SyntenyViewport,
@@ -506,13 +593,17 @@ export function hitTest(
   const blockAt = (r: number, lineY: number): SyntenyHit | null => {
     if (Math.abs(y - lineY) > BAND + 2) return null
     const row = scene.rows[r]!
-    const index = row.blocks.findIndex(block => {
-      const [start, end] = blockRowSpan(scene.blocks, row, block)
-      const onSide = block.inverted ? y >= lineY - 1 : y <= lineY + 1
-      return onSide && bp >= row.shift + start && bp <= row.shift + end
-    })
+    const position = bp - row.shift
+    const spans = row.blocks.map(block => blockRowSpan(scene.blocks, row, block))
+    const inSpan = (i: number) => position >= spans[i]![0] && position <= spans[i]![1]
+    // The block on the pointer's side of the line, else one on the other
+    // side (just above an inverted block is still that block).
+    let index = row.blocks.findIndex(
+      (block, i) => inSpan(i) && (block.inverted ? y >= lineY - 1 : y <= lineY + 1),
+    )
+    if (index < 0) index = spans.findIndex((_, i) => inSpan(i))
     if (index >= 0) return { kind: 'block', row: r, block: index }
-    return bp >= row.shift && bp <= row.shift + row.length ? { kind: 'row', row: r } : null
+    return walkHit(row, r, position, spans)
   }
   if (y < bottom) {
     if (x < LABEL_WIDTH) return null

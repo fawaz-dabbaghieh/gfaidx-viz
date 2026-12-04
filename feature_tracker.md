@@ -58,6 +58,14 @@ Tick each item once it is done and verified.
       with lengths; parts outside the graph greyed), "All exons", "All
       introns", "Clear", "Zoom to highlighted". The outline covers exactly
       the ticked bases, also inside long nodes, in any color scheme
+- [x] F1: picked gene parts highlighted by fading the rest (nodes toward
+      the background, edges and labels to 20%) instead of a dark outline,
+      which merged into a blob when zoomed out; picked nodes drawn last
+- [x] F1: the empty info panel lists the graph's genes (filter by name,
+      strand, "partial" when cut off) to open one in any layout; "← Back"
+      in the gene panel returns to the list or the node. An opened gene
+      highlights nothing until "Whole gene" or parts are ticked, and stays
+      open through a click on empty canvas (a node or edge click replaces it)
 - [x] F1: colour a gene's reference nodes in any layout: the "Genes" color
       scheme, position along the gene as a rainbow from 5′ (blue) to 3′
       (red), introns faded, grey outside genes or off the reference. Nodes
@@ -136,7 +144,33 @@ Tick each item once it is done and verified.
       (tooltip lists the genes it overlaps). In repeats (AMY) "not at all"
       can mean the graph aligned that copy to another reference copy, not
       that it is absent
-- [ ] F4 step 4: SVG/PNG export
+- [x] F4 step 4: SVG/PNG figure export, for the graph and Structure views
+      (`utils/figureExport.ts`; svgcanvas 2.6.0, MIT): the view as on screen
+      drawn by its own drawing code, PNG at 3×; Export Figure button, and
+      Shift+S while hovering includes the hover box (copied from the page);
+      legends below (color scheme, paths, copy number, genes, reference
+      position, halSynteny settings); SVG coordinates rounded (AMY graph
+      23 → 12 MB)
+- [x] Structure view: Find haplotype (name or path, partial, suggestions
+      while typing): every row with a match gets a light band; the current
+      one's structure opens, its row is scrolled to the middle, banded and
+      outlined; Enter / Shift+Enter or ↑ ↓ step through matches, Esc or ✕
+      clears (`findHaplotypes`, `matchRow` in `utils/syntenyLayout.ts`)
+- [x] Structure view: the info panel beside the canvas, as in the graph
+      view: the genes on the reference (or click one in the gene track),
+      the gene's details and exon/intron ticks; ticked parts get amber
+      boxes on every row (gene-track band too) until unticked, "Zoom to
+      highlighted" fits them. The open gene and its ticks are one selection
+      in App, shared with the graph view
+- [x] Structure view: hovering a "//" says "Break between walks" with the
+      size and coordinates of the stretch left out (or why it's unknown:
+      other contig, no coordinates); hovering a grey line gives that
+      stretch's length and position on the haplotype. Pointing just above
+      an inverted block (or below a same-orientation one) now hits the
+      block. Legend wording updated
+- [ ] Copy-number lines (and path colors generally) of paths close together
+      in the list get nearly the same hue (hue = index × 360 / paths), e.g.
+      three AMY haplotypes all red; give toggled paths distinct colors
 - [ ] F4 step 5: `validation/` switched to halSynteny (method, numbers from
       the app's code)
 - [ ] F4 phase 2: genes on the reference row and projected onto haplotype
@@ -261,3 +295,69 @@ it (SN).
       (marked not color-blind safe). Stops sampled from the published maps
       (matplotlib 3.9.2, cmcrameri); the end closest to the canvas color is
       trimmed in each mode (`utils/colorScales.ts`)
+
+## Tutorials (driver.js)
+
+[driver.js](https://driverjs.com/) checked, and it fits:
+- MIT, v1.14.0 (November 2026), no dependencies, TypeScript types included.
+- 47 kB JS + 7.5 kB CSS, imported only when a tutorial starts.
+
+What it can do:
+- Steps point at page elements (selector, element or function), and can wait
+  for an element that appears later (`waitForElement`).
+- Steps can run app actions (`onNextClick`, then `moveNext()`), or move on
+  when the app reports something (`advance()`, `advanceOn: "click"`).
+- The popover is styled with our own CSS (`popoverClass`), including dark
+  mode.
+
+Limits:
+- A highlight is the element's rectangle, so in the graph and Structure
+  views only the whole canvas can be highlighted. Pointing at a node would
+  need a small marker placed over it.
+- A step inside a hidden tab must switch to the tab first.
+
+- [ ] Setup:
+  - `data-tour` attributes on the controls the tutorials point at;
+  - a small bridge so steps can switch tabs and views, load an example, run
+    a query, and wait for "graph loaded", "layout done" and "blocks done";
+  - a Tutorials menu at the top, next to Download Indexed Graphs;
+  - light and dark styling;
+  - a headless test that runs each tutorial from start to end.
+- [ ] Tutorial 1, Minigraph-Cactus (the HPRC v2.1 CHM13 graph on the
+      server):
+  1. the AMY1C query (the default example);
+  2. linear layout and genes;
+  3. Paths: overlay haplotypes and their multiplicity track (AMY1 copy
+     number);
+  4. click a node or connection to see the info panel;
+  5. Haplotypes tab: the sharing table and split haplotypes;
+  6. Bubbles tab and a bubble's traversals;
+  7. Structure view: rows, ribbons, hovering a gene, Min. block and Max.
+     gap;
+  8. figure export.
+
+  Maybe a short second part on the chr7 inversion, to show an inversion in
+  the Structure view.
+- [ ] Tutorial 2, PGGB (opened as a file):
+  1. open a PGGB GFA from a URL;
+  2. PanSN path names, and choosing the reference path;
+  3. linear layout;
+  4. collapsed repeats: the reference loops, "(10×)" counts, the
+     multiplicity track;
+  5. bubbles;
+  6. the Structure view, and its caveat in collapsed repeats (cross-copy
+     blocks; PAF anchors in F4 phase 3).
+- [ ] Tutorial 3, rGFA (minigraph):
+  1. the reference rebuilt from the SN/SO/SR tags;
+  2. the rGFA Rank color scheme and legend;
+  3. linear layout and genes;
+  4. bubbles;
+  5. what needs haplotype paths and isn't available: the Haplotypes tab,
+     All Haplotypes, the Structure view.
+- [ ] Tutorial data:
+  - The test graphs are 30–90 MB, too big to ship. The PGGB and rGFA
+    tutorials need small example graphs (a few MB), e.g. AMY1C ±10 kb.
+  - Where should they come from: the public S3 bucket loaded by URL, or the
+    server?
+  - Opening a GFA by URL doesn't read `.gz` yet. `DecompressionStream`, as
+    the built-in genes use, would add it.

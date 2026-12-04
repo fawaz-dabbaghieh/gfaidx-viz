@@ -13,7 +13,7 @@ export interface ParsedRegion {
   end: number
 }
 
-export const REGION_EXAMPLE = 'chr1:103642902-103751695'
+export const REGION_EXAMPLE = 'chr1:25058779-25216740'
 
 export function formatRegion(
   sequence: string,

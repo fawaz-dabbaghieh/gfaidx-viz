@@ -354,6 +354,10 @@ export function geneInSpan(
   }
 }
 
+// Gene glyphs in the gene tracks, by strand.
+export const GENE_PLUS_COLOR = '#3f7fbf'
+export const GENE_MINUS_COLOR = '#c2554d'
+
 // "PLG: 23%, 3′ end outside", for lists of cut-off genes.
 export function cutOffSummary(name: string, part: GeneInGraph): string {
   const percent = Math.round(((part.to - part.from + 1) / part.length) * 100)
@@ -424,6 +428,41 @@ export function selectedGeneIntervals(
   return geneStructure(gene)
     .filter(part => keys.has(part.key))
     .map(part => [part.start, part.end])
+}
+
+// A selected gene as the info panel shows it: its reference nodes in
+// reference order, how much of it the graph holds, and its exons and introns,
+// each marked whether it is in the graph.
+export function selectedGeneDetails(
+  graph: Graph,
+  map: GeneNodeMap,
+  gene: GeneRecord,
+) {
+  const { names } = getSegmentIndex(graph)
+  const nodes: number[] = []
+  map.hits.forEach((hits, node) => {
+    if (hits?.some(hit => hit.gene === gene)) nodes.push(node)
+  })
+  nodes.sort((a, b) => map.refStart[a]! - map.refStart[b]!)
+  const partInGraph = geneInGraph(map, gene)
+  return {
+    referencePathName: map.referencePath,
+    referenceNodeNames: nodes.map(node => names[node]!),
+    inGraph: partInGraph && describeGeneInGraph(partInGraph),
+    parts: geneStructure(gene).map(part => ({
+      ...part,
+      inGraph: part.start < map.span.end && part.end > map.span.start,
+    })),
+  }
+}
+
+// The genes on the graph's stretch of the reference, for the info panel's
+// list; partial ones run past the graph's edge.
+export function listGenes(map: GeneNodeMap) {
+  return map.genes.map(gene => ({
+    gene,
+    partial: geneInGraph(map, gene) !== null,
+  }))
 }
 
 // The Genes color scheme: position along the gene on the app's color scale

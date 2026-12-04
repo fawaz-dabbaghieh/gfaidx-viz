@@ -129,6 +129,50 @@ export function syntenyRows(
   return rows
 }
 
+// A haplotype found by name: its structure (index into the ordered
+// structures; -1 for the reference).
+export interface HaplotypeMatch {
+  haplotype: number
+  structure: number
+}
+
+// Haplotypes whose name (e.g. HG00099#2) or one of whose walks' path names
+// contains the query, ignoring case, in row order: the reference first, then
+// each structure's haplotypes.
+export function findHaplotypes(
+  walkIndex: WalkIndex,
+  referenceHaplotype: number,
+  structures: SyntenyStructure[],
+  query: string,
+): HaplotypeMatch[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return []
+  const matches = (h: number) => {
+    const haplotype = walkIndex.haplotypes[h]!
+    return (
+      haplotype.key.toLowerCase().includes(needle) ||
+      haplotype.walks.some(walk => walk.pathName.toLowerCase().includes(needle))
+    )
+  }
+  const found: HaplotypeMatch[] = matches(referenceHaplotype)
+    ? [{ haplotype: referenceHaplotype, structure: -1 }]
+    : []
+  structures.forEach((structure, s) => {
+    for (const haplotype of structure.haplotypes) {
+      if (matches(haplotype)) found.push({ haplotype, structure: s })
+    }
+  })
+  return found
+}
+
+// The row a found haplotype is on: its own, or its structure's while the
+// structure is collapsed (0 for the reference).
+export function matchRow(rows: SyntenyRow[], match: HaplotypeMatch): number {
+  if (match.structure < 0) return 0
+  const own = rows.findIndex(row => row.kind !== 'reference' && row.haplotype === match.haplotype)
+  return own >= 0 ? own : rows.findIndex(row => row.kind === 'structure' && row.structure === match.structure)
+}
+
 // The x range every row fits in.
 export function rowsExtent(rows: SyntenyRow[]): [number, number] {
   let min = Infinity

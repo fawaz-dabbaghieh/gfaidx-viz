@@ -17,6 +17,7 @@ import { StatsPanel } from './components/StatsPanel'
 import { GraphExtractionControls } from './components/GraphExtractionControls'
 import { DownloadGraphsDialog } from './components/DownloadGraphsDialog'
 import { HeaderLinks } from './components/HeaderLinks'
+import { HelpIcon } from './components/HelpIcon'
 import { LoadErrorBanner } from './components/LoadErrorBanner'
 import { ThemeToggle } from './components/ThemeToggle'
 import { NodeStyleCsvPanel } from './components/NodeStyleCsvPanel'
@@ -27,13 +28,15 @@ import {
   type BubbleSet,
 } from './utils/bubbleGun'
 import { releaseHalSyntenyWorker } from './utils/halSynteny'
-import { cutOffSummary, geneInGraph, getGeneNodeMap } from './utils/geneNodes'
+import { cutOffSummary, geneGradient, geneInGraph, getGeneNodeMap } from './utils/geneNodes'
+import { type FigureFormat, type FigureHandle, type FigureLegend } from './utils/figureExport'
+import { HAPLOTYPE_SHARING_GRADIENT } from './utils/haplotypeSharingColor'
 import {
   type ColorScaleName,
   DEFAULT_COLOR_SCALE,
   isColorScaleName,
 } from './utils/colorScales'
-import { getRGFAMaxRank } from './utils/rgfaRank'
+import { RGFA_REFERENCE_COLOR, getRGFAMaxRank, rgfaRankGradient } from './utils/rgfaRank'
 import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
 import { parseGFA } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
@@ -184,6 +187,7 @@ const INT32_MAX = 2_147_483_647
 // A fixed empty list for a hidden gene track, so the memoized canvas isn't
 // handed a new array (and re-rendered) on every App render.
 const NO_GENES: GeneRecord[] = []
+const NO_GENE_PARTS: ReadonlySet<string> = new Set()
 
 // Where the current graph came from: "key: value" lines for the download
 // headers, and the haplotype gap (in bases) of an all-haplotypes query.
@@ -310,6 +314,10 @@ function App({ worker, onStopLayout }: AppProps) {
   const [colorScheme, setColorScheme] = useState<ColorScheme>('uniform')
   // The graph itself, or its haplotypes' structure against the reference.
   const [mainView, setMainView] = useState<'graph' | 'structure'>('graph')
+  // Both views stay mounted (the other one hidden) once the Structure view
+  // has been opened for the current graph, so switching keeps each view's
+  // zoom, scroll and settings. A new graph unmounts it until it is opened.
+  const [structureOpened, setStructureOpened] = useState(false)
   // One color scale for position along a gene or the reference (Genes color
   // scheme, Structure view), remembered like dark mode.
   const [colorScale, setColorScale] = useState<ColorScaleName>(() => {
@@ -830,6 +838,7 @@ function App({ worker, onStopLayout }: AppProps) {
       // The previous graph, and everything made from it, is dropped before
       // the new one is built, so the two are never held at once.
       setCurrentGraph(null)
+      setStructureOpened(false)
       setCurrentGraphGfaText(null)
       setLayoutResult(null)
       setBubbleResult(null)
@@ -1595,6 +1604,21 @@ function App({ worker, onStopLayout }: AppProps) {
       ? `${BUILT_IN_GENE_SOURCE}, ${builtInGeneAssembly}`
       : null
 
+  // The gene open in the info panel, and which of it is highlighted ('gene',
+  // or exon and intron keys like 'exon:3'): one selection for the Graph and
+  // Structure views, so either shows what was picked in the other. A newly
+  // opened gene highlights nothing until parts are ticked; a new graph or
+  // gene set closes it.
+  const [selectedGene, setSelectedGene] = useState<GeneRecord | null>(null)
+  const [selectedGeneParts, setSelectedGeneParts] =
+    useState<ReadonlySet<string>>(NO_GENE_PARTS)
+  useEffect(() => {
+    setSelectedGeneParts(NO_GENE_PARTS)
+  }, [selectedGene])
+  useEffect(() => {
+    setSelectedGene(null)
+  }, [currentGraph, activeGeneTrack])
+
   // Genes are shown as soon as they are known: once per graph and gene set
   // (a new graph, the built-in genes arriving, a BED loaded), the Genes color
   // scheme is picked if any gene lies on the graph's reference. Choosing
@@ -1694,6 +1718,103 @@ function App({ worker, onStopLayout }: AppProps) {
           }),
         }
       : { message: geneResult.message }
+
+  // Figure export: the view shown, as SVG or PNG; Shift+S (handled below)
+  // includes the box being hovered.
+  const graphFigureRef = useRef<FigureHandle>(null)
+  const structureFigureRef = useRef<FigureHandle>(null)
+  const [figureFormat, setFigureFormat] = useState<FigureFormat>(() =>
+    localStorage.getItem('figureFormat') === 'png' ? 'png' : 'svg',
+  )
+  const [exportingFigure, setExportingFigure] = useState(false)
+  const [figureError, setFigureError] = useState<string | null>(null)
+  // The color scheme's legend, as in the Display tab, for a graph figure.
+  const schemeLegends = (): FigureLegend[] => {
+    if (!currentGraph) return []
+    if (colorScheme === 'haplotypes') {
+      if (!legendWalkIndex || noHaplotypesMessage(currentGraph, legendWalkIndex)) return []
+      return [
+        {
+          kind: 'gradient',
+          title: 'Haplotype sharing',
+          gradient: HAPLOTYPE_SHARING_GRADIENT,
+          start: '1 haplotype',
+          end: `all ${legendWalkIndex.haplotypes.length.toLocaleString()}`,
+        },
+      ]
+    }
+    if (colorScheme === 'rgfaRank') {
+      const maxRank = getRGFAMaxRank(currentGraph)
+      if (maxRank === null) return []
+      const legends: FigureLegend[] = [
+        {
+          kind: 'keys',
+          title: 'rGFA rank',
+          keys: [{ color: `rgb(${RGFA_REFERENCE_COLOR.join(', ')})`, label: 'Reference (rank 0)' }],
+        },
+      ]
+      if (maxRank > 0) {
+        legends.push({
+          kind: 'gradient',
+          title: 'Other ranks',
+          gradient: rgfaRankGradient(isDarkMode),
+          start: 'rank 1 (first added)',
+          end: `rank ${maxRank} (last)`,
+        })
+      }
+      return legends
+    }
+    if (colorScheme === 'genes' && geneLegend && geneLegend.message === undefined) {
+      const legends: FigureLegend[] = [false, true].map(intron => ({
+        kind: 'gradient',
+        title: intron ? 'Introns' : 'Exons',
+        gradient: geneGradient(isDarkMode, intron, colorScale),
+        start: '5′ gene start',
+        end: '3′ gene end',
+      }))
+      legends.push({
+        kind: 'note',
+        text:
+          `${geneLegend.geneCount.toLocaleString()} ${geneLegend.geneCount === 1 ? 'gene' : 'genes'} on ` +
+          `${geneLegend.referencePath}. Grey: outside genes, or not on the reference.`,
+      })
+      if (geneLegend.cutOff.length > 0) {
+        legends.push({
+          kind: 'note',
+          text: `Cut off by the graph's edge, so only part of the color range shows: ${geneLegend.cutOff.join('; ')}.`,
+        })
+      }
+      return legends
+    }
+    return []
+  }
+  const exportCurrentFigure = (includeHover: boolean) => {
+    const handle = mainView === 'structure' ? structureFigureRef.current : graphFigureRef.current
+    if (!handle || exportingFigure) return
+    setExportingFigure(true)
+    setFigureError(null)
+    handle
+      .exportFigure(figureFormat, includeHover, mainView === 'graph' ? schemeLegends() : [])
+      .catch(error => setFigureError(`Couldn't export the figure: ${error instanceof Error ? error.message : error}`))
+      .finally(() => setExportingFigure(false))
+  }
+  // The latest, for the shortcut's listener.
+  const exportCurrentFigureRef = useRef(exportCurrentFigure)
+  exportCurrentFigureRef.current = exportCurrentFigure
+  useEffect(() => {
+    localStorage.setItem('figureFormat', figureFormat)
+  }, [figureFormat])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'S' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      event.preventDefault()
+      exportCurrentFigureRef.current(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const graphSectionRef = useRef<HTMLElement>(null)
   const [graphSectionWidth, setGraphSectionWidth] = useState(1200)
@@ -2229,7 +2350,10 @@ function App({ worker, onStopLayout }: AppProps) {
                     role="tab"
                     className={mainView === id ? 'active' : undefined}
                     aria-selected={mainView === id}
-                    onClick={() => setMainView(id)}
+                    onClick={() => {
+                      if (id !== mainView) setStructureOpened(true)
+                      setMainView(id)
+                    }}
                   >
                     {label}
                   </button>
@@ -2325,7 +2449,45 @@ function App({ worker, onStopLayout }: AppProps) {
               </button>
             </form>
             )}
+            <div className="figure-export">
+              <select
+                className="figure-export-format"
+                value={figureFormat}
+                onChange={event => setFigureFormat(event.target.value as FigureFormat)}
+                aria-label="Figure format"
+              >
+                <option value="svg">SVG</option>
+                <option value="png">PNG</option>
+              </select>
+              <button
+                type="button"
+                className="graph-stats-button"
+                onClick={() => exportCurrentFigure(false)}
+                disabled={
+                  exportingFigure ||
+                  !currentGraph ||
+                  (mainView === 'graph' && (!layoutResult || isComputing))
+                }
+              >
+                {exportingFigure ? 'Exporting...' : 'Export Figure'}
+              </button>
+              <HelpIcon
+                wide
+                text={
+                  'Saves the view as it is on screen, with its legends below. SVG is vector, so it ' +
+                  'stays sharp and can be edited in Inkscape or Illustrator; PNG is 3× the on-screen ' +
+                  'size (about 290 dpi).\n\n' +
+                  'To include the box you are hovering over (e.g. the copy numbers), press Shift+S ' +
+                  'while hovering.'
+                }
+              />
+            </div>
           </div>
+          {figureError && (
+            <div className="node-locator-error" role="alert">
+              {figureError}
+            </div>
+          )}
           {nodeLocatorError && (
             <div className="node-locator-error" role="alert">
               {nodeLocatorError}
@@ -2354,102 +2516,129 @@ function App({ worker, onStopLayout }: AppProps) {
                 {formatElapsedSeconds(processingElapsedMs)})
               </p>
             </div>
-          ) : mainView === 'structure' && currentGraph ? (
-            <SyntenyView
-              graph={currentGraph}
-              pickedReferencePath={haplotypeReference}
-              preferredReferencePath={layoutOptions.referencePathName}
-              genes={activeGeneTrack}
-              genesReferencePath={geneReferencePath}
-              colorScale={colorScale}
-              isDarkMode={isDarkMode}
-              width={canvasWidth}
-              height={canvasHeight}
-            />
-          ) : isComputing ? (
-            <div className="loading" style={{ height: canvasHeight }}>
-              <div className="spinner"></div>
-              <p>Computing layout... ({formatElapsedSeconds(layoutElapsedMs)})</p>
-              {layoutElapsedMs > 15000 && (
-                <p className="loading-hint">
-                  Still working - large graphs, or Linear Layout with a
-                  reference path that only covers part of the graph, can
-                  take a while.
-                </p>
+          ) : (
+            <>
+              {currentGraph && (mainView === 'structure' || structureOpened) && (
+                <div className={mainView === 'structure' ? undefined : 'view-hidden'}>
+                  <SyntenyView
+                    graph={currentGraph}
+                    pickedReferencePath={haplotypeReference}
+                    preferredReferencePath={layoutOptions.referencePathName}
+                    genes={activeGeneTrack}
+                    genesReferencePath={geneReferencePath}
+                    geneSource={geneTrackSource}
+                    selectedGene={selectedGene}
+                    selectedGeneParts={selectedGeneParts}
+                    onSelectGene={setSelectedGene}
+                    onGenePartsChange={setSelectedGeneParts}
+                    colorScale={colorScale}
+                    isDarkMode={isDarkMode}
+                    width={canvasWidth}
+                    height={canvasHeight}
+                    infoPanelWidth={clampedInfoPanelWidth}
+                    infoPanelMaxWidth={maxInfoPanelWidth}
+                    onInfoPanelWidthChange={setInfoPanelWidth}
+                    figureRef={structureFigureRef}
+                  />
+                </div>
               )}
-              <button
-                type="button"
-                className="stop-layout-button"
-                onClick={handleStopLayout}
+              <div
+                className={
+                  mainView === 'structure' && currentGraph ? 'view-hidden' : undefined
+                }
               >
-                Stop Layout
-              </button>
-            </div>
-          ) : layoutResult ? (
-            <GraphCanvas
-              layoutResult={layoutResult}
-              graph={currentGraph}
-              width={canvasWidth}
-              height={canvasHeight}
-              isDarkMode={isDarkMode}
-              colorScheme={colorScheme}
-              colorScale={colorScale}
-              zoom={zoom}
-              zoomRequestId={zoomRequestId}
-              onInternalZoomChange={handleCanvasZoomChange}
-              focusNodeId={focusNodeId}
-              focusNodeRequestId={focusNodeRequestId}
-              contigThickness={contigThickness}
-              connectorThickness={connectorThickness}
-              drawLabels={drawLabels}
-              labelLengthThreshold={labelLengthThreshold}
-              drawPaths={drawPaths}
-              linearLayout={appliedLayoutOptions?.linearLayout ?? false}
-              referencePathName={
-                appliedLayoutOptions?.referencePathName ?? ''
-              }
-              visiblePathIds={visiblePathNameSet}
-              filterToSelectedPaths={filterToSelectedPaths}
-              nodeColorOverrides={nodeColorOverrides}
-              csvColorOverrides={csvColorOverrides}
-              nodeLabelOverrides={csvLabelOverrides}
-              nodeCsvMetadata={csvNodeMetadata}
-              geneTrackAnnotations={showGeneTrack ? activeGeneTrack : NO_GENES}
-              geneAnnotations={activeGeneTrack}
-              geneReferencePath={geneReferencePath}
-              geneTrackSource={geneTrackSource}
-              copyNumberPathNames={copyNumberPathNames}
-              bubbles={currentBubbles}
-              highlightedBubble={highlightedBubble}
-              onHighlightBubble={handleHighlightBubble}
-              focusBubbleRequestId={focusBubbleRequestId}
-              highlightedRoute={pickedTraversal?.nodes ?? null}
-              onUseAsStartNode={setSubgraphStartNode}
-              infoPanelWidth={clampedInfoPanelWidth}
-              infoPanelMaxWidth={maxInfoPanelWidth}
-              onInfoPanelWidthChange={setInfoPanelWidth}
-            />
-          ) : currentGraph ? (
-            <div className="placeholder" style={{ height: canvasHeight }}>
-              <div className="placeholder-content">
-                <p>Press Compute Layout above to visualize the graph</p>
-                {isLargeGraph && (
-                  <p className="placeholder-warning">
-                    This graph has {graphNodeCount.toLocaleString()}{' '}
-                    nodes, more than the{' '}
-                    {LARGE_GRAPH_NODE_WARNING_THRESHOLD.toLocaleString()}{' '}
-                    layout tends to stay comfortable at. Laying it out
-                    may be slow or use a lot of memory - you can still
-                    try it, or use "Download Current Graph" above and
-                    process it with a desktop tool instead.
-                  </p>
+                {isComputing ? (
+                  <div className="loading" style={{ height: canvasHeight }}>
+                    <div className="spinner"></div>
+                    <p>Computing layout... ({formatElapsedSeconds(layoutElapsedMs)})</p>
+                    {layoutElapsedMs > 15000 && (
+                      <p className="loading-hint">
+                        Still working - large graphs, or Linear Layout with a
+                        reference path that only covers part of the graph, can
+                        take a while.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="stop-layout-button"
+                      onClick={handleStopLayout}
+                    >
+                      Stop Layout
+                    </button>
+                  </div>
+                ) : layoutResult ? (
+                  <GraphCanvas
+                    layoutResult={layoutResult}
+                    graph={currentGraph}
+                    width={canvasWidth}
+                    height={canvasHeight}
+                    isDarkMode={isDarkMode}
+                    colorScheme={colorScheme}
+                    colorScale={colorScale}
+                    zoom={zoom}
+                    zoomRequestId={zoomRequestId}
+                    onInternalZoomChange={handleCanvasZoomChange}
+                    focusNodeId={focusNodeId}
+                    focusNodeRequestId={focusNodeRequestId}
+                    contigThickness={contigThickness}
+                    connectorThickness={connectorThickness}
+                    drawLabels={drawLabels}
+                    labelLengthThreshold={labelLengthThreshold}
+                    drawPaths={drawPaths}
+                    linearLayout={appliedLayoutOptions?.linearLayout ?? false}
+                    referencePathName={
+                      appliedLayoutOptions?.referencePathName ?? ''
+                    }
+                    visiblePathIds={visiblePathNameSet}
+                    filterToSelectedPaths={filterToSelectedPaths}
+                    nodeColorOverrides={nodeColorOverrides}
+                    csvColorOverrides={csvColorOverrides}
+                    nodeLabelOverrides={csvLabelOverrides}
+                    nodeCsvMetadata={csvNodeMetadata}
+                    geneTrackAnnotations={showGeneTrack ? activeGeneTrack : NO_GENES}
+                    geneAnnotations={activeGeneTrack}
+                    geneReferencePath={geneReferencePath}
+                    geneTrackSource={geneTrackSource}
+                    selectedGene={selectedGene}
+                    selectedGeneParts={selectedGeneParts}
+                    onSelectGene={setSelectedGene}
+                    onGenePartsChange={setSelectedGeneParts}
+                    copyNumberPathNames={copyNumberPathNames}
+                    bubbles={currentBubbles}
+                    highlightedBubble={highlightedBubble}
+                    onHighlightBubble={handleHighlightBubble}
+                    focusBubbleRequestId={focusBubbleRequestId}
+                    highlightedRoute={pickedTraversal?.nodes ?? null}
+                    onUseAsStartNode={setSubgraphStartNode}
+                    infoPanelWidth={clampedInfoPanelWidth}
+                    infoPanelMaxWidth={maxInfoPanelWidth}
+                    onInfoPanelWidthChange={setInfoPanelWidth}
+                    figureRef={graphFigureRef}
+                  />
+                ) : currentGraph ? (
+                  <div className="placeholder" style={{ height: canvasHeight }}>
+                    <div className="placeholder-content">
+                      <p>Press Compute Layout above to visualize the graph</p>
+                      {isLargeGraph && (
+                        <p className="placeholder-warning">
+                          This graph has {graphNodeCount.toLocaleString()}{' '}
+                          nodes, more than the{' '}
+                          {LARGE_GRAPH_NODE_WARNING_THRESHOLD.toLocaleString()}{' '}
+                          layout tends to stay comfortable at. Laying it out
+                          may be slow or use a lot of memory - you can still
+                          try it, or use "Download Current Graph" above and
+                          process it with a desktop tool instead.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="placeholder" style={{ height: canvasHeight }}>
+                    <p>Load a GFA file from the File menu to get started</p>
+                  </div>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="placeholder" style={{ height: canvasHeight }}>
-              <p>Load a GFA file from the File menu to get started</p>
-            </div>
+            </>
           )}
         </section>
       </main>
