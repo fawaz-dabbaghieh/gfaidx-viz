@@ -37,7 +37,9 @@ export interface GFALink {
 
 export interface GFAPath {
   name: string
-  path: string
+  // Oriented node ids in path order ("12+", "13-"), for P-lines and W-lines
+  // alike.
+  steps: string[]
   rest: string[]
   recordType: 'P' | 'W'
   walk?: GFAWalkMetadata
@@ -60,6 +62,39 @@ export interface GFAGraph {
   id: string
 }
 
+// A W-line walk ("<12>13") as oriented node ids ("12-", "13+"), read as
+// /([<>])([^<>]+)/g would. Each node's two ids are made once and reused, so a
+// step costs one substring instead of a match array and two more strings.
+function walkSteps(walk: string, ids: Map<string, [string, string]>): string[] {
+  const steps: string[] = []
+  const forward = 62 // '>'
+  const reverse = 60 // '<'
+  for (let i = 0; i < walk.length; ) {
+    const orientation = walk.charCodeAt(i)
+    if (orientation !== forward && orientation !== reverse) {
+      i++
+      continue
+    }
+    let end = i + 1
+    while (end < walk.length) {
+      const c = walk.charCodeAt(end)
+      if (c === forward || c === reverse) break
+      end++
+    }
+    if (end > i + 1) {
+      const name = walk.slice(i + 1, end)
+      let pair = ids.get(name)
+      if (!pair) {
+        pair = [`${name}+`, `${name}-`]
+        ids.set(name, pair)
+      }
+      steps.push(pair[orientation === forward ? 0 : 1])
+    }
+    i = end
+  }
+  return steps
+}
+
 export function parseGFA(file: string): GFAGraph {
   // The parser collects the small subset of GFA records the demo currently
   // needs: headers, segments, links/edges, and paths/walks.
@@ -71,8 +106,11 @@ export function parseGFA(file: string): GFAGraph {
     id: '',
   }
   const walkNameCounts = new Map<string, number>()
+  const walkStepIds = new Map<string, [string, string]>()
 
-  for (const line of file.split('\n')) {
+  // \r too, so a CRLF file doesn't leave it on the last field (e.g. the
+  // sequence of a segment with no tags, making it 1 bp too long).
+  for (const line of file.split(/\r?\n/)) {
     if (line.startsWith('H')) {
       const headerLine = {} as Record<string, string | number>
       const [, ...rest] = line.split('\t')
@@ -138,11 +176,11 @@ export function parseGFA(file: string): GFAGraph {
       }
       graph.links.push({ source, target, strand1, strand2, cigar, tags })
     } else if (line.startsWith('P')) {
-      // Paths are kept as raw ordered node strings here and converted later
-      // into the app's oriented node ids.
+      // Steps stay as written ("12+"), which is already the app's oriented
+      // node id form.
       const [, name, path, ...rest] = line.split('\t')
 
-      graph.paths.push({ name, path, rest, recordType: 'P' })
+      graph.paths.push({ name, steps: path.split(','), rest, recordType: 'P' })
     } else if (line.startsWith('W')) {
       const [
         ,
@@ -164,15 +202,9 @@ export function parseGFA(file: string): GFAGraph {
       walkNameCounts.set(baseName, priorOccurrences + 1)
       const name =
         priorOccurrences === 0 ? baseName : `${baseName} [${priorOccurrences + 1}]`
-      const path = Array.from(
-        walk.matchAll(/([<>])([^<>]+)/g),
-        ([, orientation, nodeName]) =>
-          `${nodeName}${orientation === '>' ? '+' : '-'}`,
-      ).join(',')
-
       graph.paths.push({
         name,
-        path,
+        steps: walkSteps(walk, walkStepIds),
         rest,
         recordType: 'W',
         walk: {

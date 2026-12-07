@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import type { ColorScheme, LayoutOptions, GraphPath } from '../types'
-import { pathHasRepeatedSegments } from '../utils/displayGraph'
+import { HAPLOTYPE_SHARING_GRADIENT } from '../utils/haplotypeSharingColor'
+import { type ColorScaleName, COLOR_SCALES } from '../utils/colorScales'
+import { geneGradient } from '../utils/geneNodes'
+import { RGFA_REFERENCE_COLOR, rgfaRankGradient } from '../utils/rgfaRank'
 import { HelpIcon } from './HelpIcon'
 import { SearchSelect } from './SearchSelect'
 
@@ -27,8 +30,28 @@ interface DisplayControlsProps {
   // those, so Linear Layout then needs a reference path.
   canOrderByNodeId: boolean
   paths: GraphPath[]
+  // Paths that pass a segment twice, which can't be the reference path.
+  repeatedPathNames: Set<string>
   colorScheme: ColorScheme
   onColorSchemeChange: (scheme: ColorScheme) => void
+  // The color scale for position along a gene or the reference.
+  colorScale: ColorScaleName
+  onColorScaleChange: (scale: ColorScaleName) => void
+  // Haplotypes in the graph, for the Haplotype Sharing legend (0 unless
+  // that scheme is chosen), or why there are none to count.
+  haplotypeCount: number
+  noHaplotypesMessage: string | null
+  // The highest rGFA rank (SR tag), null when the graph has none; for the
+  // rGFA Rank legend.
+  rgfaMaxRank: number | null
+  // For the Genes legend: the reference the genes sit on and how many of
+  // them are in the graph, or why there are none (null unless that scheme is
+  // chosen).
+  geneLegend:
+    | { referencePath: string; geneCount: number; cutOff: string[] }
+    | { message: string }
+    | null
+  isDarkMode: boolean
   drawLabels: boolean
   onDrawLabelsChange: (draw: boolean) => void
   // Feature B: gene track toggle. Disabled (not hidden) when there are no
@@ -50,8 +73,16 @@ export function DisplayControls({
   hasPathsInGraph,
   canOrderByNodeId,
   paths,
+  repeatedPathNames,
   colorScheme,
   onColorSchemeChange,
+  colorScale,
+  onColorScaleChange,
+  haplotypeCount,
+  noHaplotypesMessage,
+  rgfaMaxRank,
+  geneLegend,
+  isDarkMode,
   drawLabels,
   onDrawLabelsChange,
   hasGeneTrack,
@@ -61,21 +92,11 @@ export function DisplayControls({
 }: DisplayControlsProps) {
   // The zoom slider is temporarily hidden (broken sync with canvas wheel-zoom);
   // `zoom`/`onZoomChange` stay in the prop contract for when it's re-enabled.
-  const repeatedReferencePathNames = useMemo(() => {
-    const repeatedPaths = new Set<string>()
-
-    for (const path of paths) {
-      if (pathHasRepeatedSegments(path.nodeIds))
-        repeatedPaths.add(path.name)
-    }
-
-    return repeatedPaths
-  }, [paths])
   // A pangenome graph can have hundreds of haplotype paths, so the list can
   // be searched as well as scrolled.
   const referenceOptions = useMemo((): ReferenceOption[] => {
     const pathOptions = paths.map(path => {
-      const disabled = repeatedReferencePathNames.has(path.name)
+      const disabled = repeatedPathNames.has(path.name)
       return {
         name: path.name,
         label: disabled
@@ -87,7 +108,7 @@ export function DisplayControls({
     return canOrderByNodeId
       ? [{ name: '', label: 'Node ID order', disabled: false }, ...pathOptions]
       : pathOptions
-  }, [canOrderByNodeId, paths, repeatedReferencePathNames])
+  }, [canOrderByNodeId, paths, repeatedPathNames])
   const linearLayoutUnavailable = !canOrderByNodeId && !hasPathsInGraph
 
   return (
@@ -101,6 +122,14 @@ export function DisplayControls({
                 'Uniform: one color for every contig. ' +
                 'Rainbow: a distinct color per contig. ' +
                 'Color by Depth: color scaled by sequencing depth. ' +
+                'Haplotype Sharing: a heat map of how many haplotypes carry ' +
+                'each node, from red (one) to blue (all); grey where none ' +
+                'does. ' +
+                'rGFA Rank: for rGFA graphs (e.g. from minigraph), reference ' +
+                'nodes (rank 0) in blue and the rest in orange, by the order ' +
+                'their assemblies were added. ' +
+                'Genes: reference nodes inside genes, colored from the ' +
+                "gene's 5′ start to its 3′ end; introns faded. " +
                 'Grey: greyscale, useful when relying on path colors instead.'
               }
             />
@@ -114,7 +143,119 @@ export function DisplayControls({
             <option value="uniform">Uniform Color</option>
             <option value="random">Rainbow</option>
             <option value="depth">Color by Depth</option>
+            <option value="haplotypes">Haplotype Sharing</option>
+            <option value="rgfaRank">rGFA Rank</option>
+            <option value="genes">Genes</option>
             <option value="grey">Grey</option>
+          </select>
+          {colorScheme === 'haplotypes' &&
+            (noHaplotypesMessage ? (
+              <div className="control-hint">{noHaplotypesMessage}</div>
+            ) : (
+              <div className="color-scheme-legend">
+                <div
+                  className="color-scheme-gradient"
+                  style={{ background: HAPLOTYPE_SHARING_GRADIENT }}
+                />
+                <div className="color-scheme-legend-labels">
+                  <span>1 haplotype</span>
+                  <span>all {haplotypeCount.toLocaleString()}</span>
+                </div>
+              </div>
+            ))}
+          {colorScheme === 'rgfaRank' &&
+            (rgfaMaxRank === null ? (
+              <div className="control-hint">
+                This graph has no rGFA rank (SR) tags; only rGFA graphs, e.g.
+                from minigraph, have them.
+              </div>
+            ) : (
+              <div className="color-scheme-legend">
+                <div className="color-scheme-legend-key">
+                  <span
+                    className="bubbles-panel-swatch"
+                    style={{
+                      background: `rgb(${RGFA_REFERENCE_COLOR.join(', ')})`,
+                    }}
+                  />
+                  Reference (rank 0)
+                </div>
+                {rgfaMaxRank > 0 && (
+                  <>
+                    <div
+                      className="color-scheme-gradient"
+                      style={{ background: rgfaRankGradient(isDarkMode) }}
+                    />
+                    <div className="color-scheme-legend-labels">
+                      <span>rank 1 (first added)</span>
+                      <span>rank {rgfaMaxRank} (last)</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          {colorScheme === 'genes' &&
+            geneLegend &&
+            ('message' in geneLegend ? (
+              <div className="control-hint">{geneLegend.message}</div>
+            ) : (
+              <div className="color-scheme-legend">
+                <div className="color-scheme-legend-key">Exons</div>
+                <div
+                  className="color-scheme-gradient"
+                  style={{ background: geneGradient(isDarkMode, false, colorScale) }}
+                />
+                <div className="color-scheme-legend-key gene-legend-introns">
+                  Introns
+                </div>
+                <div
+                  className="color-scheme-gradient"
+                  style={{ background: geneGradient(isDarkMode, true, colorScale) }}
+                />
+                <div className="color-scheme-legend-labels">
+                  <span>5′ gene start</span>
+                  <span>3′ gene end</span>
+                </div>
+                <div className="control-hint">
+                  {geneLegend.geneCount.toLocaleString()}{' '}
+                  {geneLegend.geneCount === 1 ? 'gene' : 'genes'} on{' '}
+                  {geneLegend.referencePath}. Grey: outside genes, or not on
+                  the reference (only reference sequence is annotated). Hover
+                  a node for its gene and exon or intron.
+                </div>
+                {geneLegend.cutOff.length > 0 && (
+                  <div className="control-hint">
+                    Cut off by the graph's edge, so only part of the color
+                    range shows: {geneLegend.cutOff.join('; ')}.
+                  </div>
+                )}
+              </div>
+            ))}
+        </div>
+
+        <div className="control-group">
+          <label>
+            Color Scale:
+            <HelpIcon
+              text={
+                'For position along a gene (the Genes color scheme) and ' +
+                'along the reference (the Structure view). Viridis, Batlow ' +
+                'and Cividis are perceptually uniform and stay readable ' +
+                'with the common kinds of color blindness; Cividis looks ' +
+                'the same to most people with color blindness.'
+              }
+            />
+          </label>
+          <select
+            value={colorScale}
+            onChange={e => onColorScaleChange(e.target.value as ColorScaleName)}
+            className="color-scale-select"
+          >
+            {Object.entries(COLOR_SCALES).map(([name, scale]) => (
+              <option key={name} value={name}>
+                {scale.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -205,10 +346,10 @@ export function DisplayControls({
               {!canOrderByNodeId &&
                 " Node IDs aren't numeric, so a path is required."}
             </div>
-            {repeatedReferencePathNames.size > 0 && (
+            {repeatedPathNames.size > 0 && (
               <div className="control-error">
-                {repeatedReferencePathNames.size} path
-                {repeatedReferencePathNames.size === 1 ? '' : 's'} cannot be
+                {repeatedPathNames.size} path
+                {repeatedPathNames.size === 1 ? '' : 's'} cannot be
                 used as a reference because they repeat a segment.
               </div>
             )}

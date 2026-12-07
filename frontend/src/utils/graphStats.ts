@@ -1,5 +1,5 @@
 import type { Graph, GraphStats } from '../types'
-import { buildDisplayGraph, getDisplayNodes } from './displayGraph'
+import { getDisplayGraph, getDisplayNodes } from './displayGraph'
 
 // Keyed by graph object identity, so reopening the statistics dialog on the
 // same graph is free, and a new graph (or restyled copy) is computed once.
@@ -14,7 +14,7 @@ export function getGraphStats(graph: Graph): GraphStats {
   const lengths = getDisplayNodes(graph)
     .map(n => n.length)
     .sort((a, b) => a - b)
-  const displayGraph = buildDisplayGraph(graph)
+  const displayGraph = getDisplayGraph(graph)
 
   const totalLength = lengths.reduce((sum, l) => sum + l, 0)
   const minLength = lengths[0] ?? 0

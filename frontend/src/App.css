@@ -557,6 +557,10 @@ body:has(.app.dark-mode) {
   font-size: 14px;
 }
 
+.query-options-note {
+  margin: -8px 0 16px;
+}
+
 .query-option {
   display: inline-flex;
   align-items: center;
@@ -776,6 +780,14 @@ body:has(.app.dark-mode) {
   background: white;
   border: 1px solid #ddd;
   padding: 15px;
+}
+
+/* The view not shown (Graph or Structure): still laid out, so it keeps its
+   scroll positions, but takes no space and can't be seen or clicked. */
+.view-hidden {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .app.dark-mode .stats-panel,
@@ -1013,6 +1025,11 @@ body:has(.app.dark-mode) {
   z-index: 1000;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   pointer-events: none;
+}
+
+.help-icon-tooltip-wide {
+  max-width: 340px;
+  white-space: pre-line;
 }
 
 .secondary-button {
@@ -1374,6 +1391,18 @@ input[type='checkbox'] {
   width: 220px;
 }
 
+.figure-export {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.figure-export-format {
+  padding: 6px 4px;
+  font-size: 13px;
+}
+
 .node-locator-button {
   padding: 7px 11px;
   border: 1px solid #0052a3;
@@ -1394,7 +1423,8 @@ input[type='checkbox'] {
   cursor: not-allowed;
 }
 
-.graph-stats-button {
+.graph-stats-button,
+.table-download-button {
   padding: 7px 11px;
   border: 1px solid #ccc;
   background: white;
@@ -1404,7 +1434,8 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
-.graph-stats-button:hover:not(:disabled) {
+.graph-stats-button:hover:not(:disabled),
+.table-download-button:hover {
   background: #f0f0f0;
 }
 
@@ -1413,13 +1444,15 @@ input[type='checkbox'] {
   cursor: not-allowed;
 }
 
-.app.dark-mode .graph-stats-button {
+.app.dark-mode .graph-stats-button,
+.app.dark-mode .table-download-button {
   border-color: #555;
   background: #3a3a3a;
   color: #e0e0e0;
 }
 
-.app.dark-mode .graph-stats-button:hover:not(:disabled) {
+.app.dark-mode .graph-stats-button:hover:not(:disabled),
+.app.dark-mode .table-download-button:hover {
   background: #505050;
 }
 
@@ -1805,6 +1838,290 @@ canvas {
   font-size: 13px;
 }
 
+/* Bubbles and Haplotypes tabs: sortable tables */
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.table-toolbar > span {
+  margin-right: auto;
+}
+
+.bubbles-panel-filter {
+  width: auto;
+}
+
+.bubbles-panel-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.sortable-table {
+  max-height: 360px;
+  margin-top: 8px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+}
+
+.app.dark-mode .sortable-table {
+  border-color: #444;
+}
+
+.sortable-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sortable-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  border-bottom: 1px solid #ddd;
+  background: #f5f5f5;
+  font-weight: 600;
+  text-align: left;
+}
+
+.app.dark-mode .sortable-table th {
+  border-bottom-color: #444;
+  background: #2a2a2a;
+}
+
+.sortable-table th button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortable-table .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sortable-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid #eee;
+}
+
+.app.dark-mode .sortable-table td {
+  border-bottom-color: #333;
+}
+
+.sortable-table tbody tr {
+  cursor: pointer;
+}
+
+.sortable-table tbody tr:hover {
+  background: #f3f4f6;
+}
+
+.app.dark-mode .sortable-table tbody tr:hover {
+  background: #2f2f2f;
+}
+
+.sortable-table tbody tr.highlighted {
+  background: #f3e8ff;
+}
+
+.app.dark-mode .sortable-table tbody tr.highlighted {
+  background: #3b2552;
+}
+
+.bubbles-panel-ends {
+  overflow-wrap: anywhere;
+}
+
+.bubbles-panel-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #0066cc;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app.dark-mode .bubbles-panel-link {
+  color: #7fb2ff;
+}
+
+.bubble-traversals {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+
+.app.dark-mode .bubble-traversals {
+  border-top-color: #444;
+}
+
+.bubble-traversals h4 {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+}
+
+.bubble-traversals-haplotypes {
+  margin-top: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.traversal-histogram {
+  max-width: 720px;
+  margin-top: 8px;
+}
+
+.traversal-histogram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.traversal-histogram-readout {
+  min-height: 1.4em;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.traversal-histogram-axis {
+  stroke: #ccc;
+}
+
+.traversal-histogram-label {
+  fill: #666;
+  font-size: 11px;
+}
+
+.traversal-histogram-bar {
+  fill: #9333ea;
+}
+
+.traversal-histogram-bar.hovered {
+  fill: #c084fc;
+}
+
+.traversal-histogram-reference line {
+  stroke: #111;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.traversal-histogram-reference text {
+  fill: #111;
+  font-size: 11px;
+}
+
+.traversal-histogram-hit {
+  fill: transparent;
+  outline: none;
+}
+
+.app.dark-mode .traversal-histogram-axis {
+  stroke: #444;
+}
+
+.app.dark-mode .traversal-histogram-label {
+  fill: #aaa;
+}
+
+.app.dark-mode .traversal-histogram-bar {
+  fill: #c084fc;
+}
+
+.app.dark-mode .traversal-histogram-bar.hovered {
+  fill: #e9d5ff;
+}
+
+.app.dark-mode .traversal-histogram-reference line {
+  stroke: #eee;
+}
+
+.app.dark-mode .traversal-histogram-reference text {
+  fill: #eee;
+}
+
+.sortable-table-more {
+  color: #777;
+  cursor: default;
+}
+
+.table-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.haplotypes-panel-reference {
+  flex: 0 1 340px;
+  min-width: 200px;
+}
+
+.haplotypes-panel .sortable-table tbody tr {
+  cursor: default;
+}
+
+.sortable-table tr.reference td {
+  font-weight: 600;
+}
+
+.haplotypes-panel-causes {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.haplotypes-panel-split {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.app.dark-mode .haplotypes-panel-split {
+  color: #fbbf24;
+}
+
+/* Haplotype Sharing and rGFA Rank color scheme legends (Display tab) */
+.color-scheme-legend {
+  margin-top: 8px;
+  max-width: 260px;
+}
+
+.color-scheme-legend-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.gene-legend-introns {
+  margin-top: 6px;
+}
+
+.color-scheme-gradient {
+  height: 10px;
+  border-radius: 2px;
+}
+
+.color-scheme-legend-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 /* Click-selected node / connection details, to the right of the graph */
 .graph-canvas-with-info {
   display: flex;
@@ -1924,6 +2241,181 @@ canvas {
   margin-bottom: 3px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.selection-bubble-arrow {
+  margin: 2px 0 4px;
+  color: #777;
+  font-size: 11px;
+  text-align: center;
+}
+
+.app.dark-mode .selection-bubble-arrow {
+  color: #999;
+}
+
+.selection-gene-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #0066cc;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app.dark-mode .selection-gene-link {
+  color: #7fb2ff;
+}
+
+.gene-back {
+  margin-bottom: 6px;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+/* The empty panel's list of the graph's genes */
+.gene-list-filter {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 3px 6px;
+}
+
+.gene-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gene-list-row:hover {
+  background: rgba(0, 102, 204, 0.1);
+}
+
+.app.dark-mode .gene-list-row:hover {
+  background: rgba(127, 178, 255, 0.15);
+}
+
+.gene-list-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gene-list-note,
+.gene-list-strand {
+  opacity: 0.65;
+}
+
+.gene-part-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gene-part-row.dimmed {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gene-part-name {
+  flex: 1;
+}
+
+.gene-part-length {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.gene-part-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.gene-part-actions button,
+.gene-part-zoom {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.gene-part-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.gene-part-zoom {
+  margin-top: 8px;
+}
+
+.selection-gene-part {
+  padding-left: 10px;
+}
+
+.selection-bubble-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid #ddd;
+  border-left: 3px solid #ddd;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selection-bubble-row:hover {
+  border-color: #9333ea;
+}
+
+.selection-bubble-row.highlighted {
+  border-color: #9333ea;
+  background: #f3e8ff;
+}
+
+.app.dark-mode .selection-bubble-row {
+  border-color: #444;
+}
+
+.app.dark-mode .selection-bubble-row:hover,
+.app.dark-mode .selection-bubble-row.highlighted {
+  border-color: #c084fc;
+}
+
+.app.dark-mode .selection-bubble-row.highlighted {
+  background: #3b2552;
+}
+
+.selection-bubble-type {
+  font-weight: 600;
+}
+
+.selection-bubble-ends,
+.selection-bubble-size {
+  overflow-wrap: anywhere;
+  opacity: 0.8;
 }
 
 .selection-path-row {
@@ -2077,4 +2569,194 @@ canvas {
 
 .app.dark-mode .selection-info-panel a {
   color: #7fb2ff;
+}
+
+/* Structure view (SyntenyView) */
+.synteny-view {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.synteny-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.synteny-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.synteny-number {
+  width: 56px;
+  padding: 3px 6px;
+}
+
+.synteny-fit {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.synteny-status {
+  color: #555;
+}
+
+.synteny-search {
+  width: 150px;
+  padding: 3px 6px;
+}
+
+.synteny-search-result {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #555;
+}
+
+.synteny-search-result button {
+  padding: 1px 7px;
+  font-size: 12px;
+}
+
+.synteny-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #444;
+}
+
+.synteny-legend-gradient {
+  display: inline-block;
+  width: 160px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.synteny-legend-note {
+  color: #666;
+}
+
+.synteny-hint {
+  margin: 0;
+}
+
+.synteny-method-toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.synteny-method {
+  max-width: 860px;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f9fafb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.synteny-method h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.synteny-method ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.synteny-method li + li {
+  margin-top: 6px;
+}
+
+.synteny-method p {
+  margin: 8px 0 0;
+  color: #555;
+}
+
+.app.dark-mode .synteny-method-toggle {
+  color: #93c5fd;
+}
+
+.app.dark-mode .synteny-method {
+  border-color: #444;
+  background: #242424;
+}
+
+.app.dark-mode .synteny-method p {
+  color: #bbb;
+}
+
+.app.dark-mode .synteny-method a {
+  color: #93c5fd;
+}
+
+.synteny-scroll {
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.synteny-canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+}
+
+.synteny-loading {
+  position: absolute;
+  inset: 0;
+}
+
+.synteny-message {
+  padding: 24px;
+}
+
+.synteny-tooltip {
+  position: absolute;
+  max-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  color: #000;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.synteny-tooltip-title {
+  font-weight: 600;
+}
+
+.app.dark-mode .synteny-status,
+.app.dark-mode .synteny-search-result,
+.app.dark-mode .synteny-legend,
+.app.dark-mode .synteny-legend-note {
+  color: #bbb;
+}
+
+.app.dark-mode .synteny-scroll {
+  border-color: #333;
+}
+
+.app.dark-mode .synteny-tooltip {
+  border-color: #555;
+  background: #2a2a2a;
+  color: #fff;
 }

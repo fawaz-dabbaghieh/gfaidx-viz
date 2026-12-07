@@ -23,6 +23,11 @@ interface PathsLegendProps {
   // toggle button stays visible but disabled otherwise, rather than hidden,
   // so it's discoverable.
   hasCopyNumberTrack: boolean
+  // The path followed in the graph view (null: none), and what its marks
+  // are relative to, e.g. "relative to CHM13#0#chr1".
+  followedPathName?: string | null
+  followNote?: string
+  onFollowPath?: (pathName: string | null) => void
 }
 
 interface ColorFeedback {
@@ -73,6 +78,8 @@ interface PathListRowProps {
   onToggleCopyNumberPath: (pathName: string) => void
   onNodeColorInputChange: (color: string) => void
   onApplyNodeColor: (pathName: string, color: string) => void
+  isFollowed: boolean
+  onFollowPath?: (pathName: string | null) => void
 }
 
 // Memoized, so ticking one path re-renders that row only.
@@ -91,6 +98,8 @@ const PathListRow = memo(function PathListRow({
   onToggleCopyNumberPath,
   onNodeColorInputChange,
   onApplyNodeColor,
+  isFollowed,
+  onFollowPath,
 }: PathListRowProps) {
   return (
     <div
@@ -176,7 +185,7 @@ const PathListRow = memo(function PathListRow({
           disabled={!hasCopyNumberTrack}
           title={
             hasCopyNumberTrack
-              ? 'Show/hide a copy-number track for this path under the ruler'
+              ? 'Show/hide how many times this path traverses each part of the reference, under the ruler'
               : 'Enable Linear Layout with a reference path first'
           }
           style={{
@@ -203,8 +212,34 @@ const PathListRow = memo(function PathListRow({
             flexShrink: 0,
           }}
         >
-          Copy #
+          Multiplicity
         </button>
+        {onFollowPath && (
+          <button
+            type="button"
+            onClick={event => {
+              event.preventDefault()
+              onFollowPath(isFollowed ? null : path.name)
+            }}
+            title="Follow this path in the graph view: the nodes it doesn't walk fade, those it walks reversed relative to the reference are hatched, with chevrons its way when zoomed in"
+            style={{
+              padding: '3px 7px',
+              borderRadius: '4px',
+              border: isFollowed
+                ? `1px solid ${color}`
+                : isDarkMode
+                  ? '1px solid #555'
+                  : '1px solid #ccc',
+              background: isFollowed ? color : isDarkMode ? '#3a3a3a' : '#fff',
+              color: isFollowed ? '#fff' : isDarkMode ? '#e0e0e0' : '#333',
+              cursor: 'pointer',
+              fontSize: '11px',
+              flexShrink: 0,
+            }}
+          >
+            Follow
+          </button>
+        )}
       </label>
       {path.walk && (
         <div
@@ -335,6 +370,9 @@ export const PathsLegend = memo(function PathsLegend({
   copyNumberPathNames,
   onToggleCopyNumberPath,
   hasCopyNumberTrack,
+  followedPathName = null,
+  followNote,
+  onFollowPath,
 }: PathsLegendProps) {
   const copyNumberPathNameSet = useMemo(
     () => new Set(copyNumberPathNames),
@@ -464,14 +502,40 @@ export const PathsLegend = memo(function PathsLegend({
         Paths
         <HelpIcon
           text={
-            '"Color" paints the nodes a path traverses. "Copy #" draws a ' +
-            "chart under the ruler showing how many times that path revisits " +
-            'each part of the reference backbone - a value above 1 means a ' +
-            'local duplication/repeat relative to the backbone. Requires ' +
-            'Linear Layout with a reference path selected.'
+            '"Color" paints the nodes a path traverses. "Multiplicity" draws ' +
+            'a chart under the ruler of how many times that path traverses ' +
+            'each part of the reference backbone (its traversal ' +
+            'multiplicity). Above 1 means it passes there more than once, ' +
+            'e.g. through a collapsed repeat; this is not a copy number. ' +
+            'Requires Linear Layout with a reference path selected. ' +
+            '"Follow" shows one path\'s way through the graph view: the ' +
+            'nodes it doesn\'t walk fade, the ones it walks reversed ' +
+            'relative to the reference are hatched (like inverted blocks ' +
+            'in the Structure view), and chevrons point its way when zoomed in.'
           }
         />
       </div>
+      {followedPathName && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '8px',
+            fontSize: '12px',
+            color: isDarkMode ? '#ccc' : '#555',
+          }}
+        >
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            Following <strong>{followedPathName}</strong>: hatched = walked
+            reversed{followNote ? ` ${followNote}` : ''}; chevrons show its way
+            when zoomed in.
+          </span>
+          <button type="button" onClick={() => onFollowPath?.(null)} style={{ flexShrink: 0 }}>
+            Stop
+          </button>
+        </div>
+      )}
       {/* Large path sets are easier to work with when the panel can be filtered
           independently of the graph rendering state. */}
       <input
@@ -626,6 +690,8 @@ export const PathsLegend = memo(function PathsLegend({
               onToggleCopyNumberPath={onToggleCopyNumberPath}
               onNodeColorInputChange={setNodeColorInput}
               onApplyNodeColor={applyNodeColor}
+              isFollowed={followedPathName === path.name}
+              onFollowPath={onFollowPath}
             />
           )
         })}

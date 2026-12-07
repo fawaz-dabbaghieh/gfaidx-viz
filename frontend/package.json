@@ -4,12 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "copy-wasm": "mkdir -p public/js && cp -f ../js/bandage-layout.{js,wasm} ../js/bandage-layout-wrapper.js ../js/bandage-layout-worker-interface.js ../js/bandage-layout.worker.js public/js/ 2>/dev/null || echo 'WASM files not found - run layout_wasm/build.sh from the repository root first'",
+    "copy-wasm": "mkdir -p public/js && cp -f ../js/bandage-layout.{js,wasm} ../js/bandage-layout-wrapper.js ../js/bandage-layout-worker-interface.js ../js/bandage-layout.worker.js ../js/bubblegun.{js,wasm} ../js/bubblegun.worker.js ../js/halsynteny.{js,wasm} ../js/halsynteny.worker.js public/js/ 2>/dev/null || echo 'WASM files not found - run layout_wasm/build.sh, bubbles_wasm/build.sh and halsynteny_wasm/build.sh from the repository root first'",
     "predev": "npm run copy-wasm",
     "dev": "vite",
     "prebuild": "npm run copy-wasm",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "vitest run",
     "prepreview": "npm run copy-wasm",
     "preview": "vite preview",
     "predeploy": "yarn build",
@@ -19,7 +20,8 @@
   "dependencies": {
     "@floating-ui/react": "^0.27.16",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "svgcanvas": "2.6.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
@@ -33,6 +35,7 @@
     "globals": "^16.4.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
-    "vite": "^7.1.7"
+    "vite": "^7.1.7",
+    "vitest": "^5.1.0"
   }
 }

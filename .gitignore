@@ -6,6 +6,7 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+test_graphs/
 gfaidx
 CLAUDE.local.md
 # Python backend caches
@@ -15,6 +16,8 @@ __pycache__/
 build/
 indexed_example/
 layout_wasm/.build/
+bubbles_wasm/.build/
+halsynteny_wasm/.build/
 layout_wasm/thirdparty/ogdf/build-wasm/
 
 # Diagnostic reports (https://nodejs.org/api/report.html)

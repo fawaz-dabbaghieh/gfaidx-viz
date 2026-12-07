@@ -5,6 +5,7 @@ import type {
   GraphPath,
   NodeSegment,
 } from '../types'
+import { getSegmentIndex } from './segments'
 
 export interface DisplayNode {
   key: string
@@ -186,22 +187,54 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
 
   const nodesByKey = new Map(nodes.map(node => [node.key, node]))
 
-  const edgeGroups = new Map<string, GraphEdge[]>()
-  for (const edge of graph.edges) {
-    const key = getCanonicalEdgeKey(edge)
-    if (!edgeGroups.has(key)) {
-      edgeGroups.set(key, [])
+  // Oriented node ids are numbered so the walk over every path step below
+  // looks edges up by number: building the string keys per step meant tens
+  // of millions of throwaway strings on a large pangenome graph, most of a
+  // graph's load time and memory peak. Both orientations of a node are
+  // numbered on first sight of either, so a reverse complement is a lookup.
+  const orientedIndex = new Map<string, number>()
+  const reverseOf: number[] = []
+  const indexOf = (nodeId: string): number => {
+    const known = orientedIndex.get(nodeId)
+    if (known !== undefined) return known
+    const index = reverseOf.length
+    const reverseId = getReverseComplementNodeId(nodeId)
+    orientedIndex.set(nodeId, index)
+    if (reverseId === nodeId) {
+      reverseOf.push(index)
+    } else {
+      orientedIndex.set(reverseId, index + 1)
+      reverseOf.push(index + 1, index)
     }
-    edgeGroups.get(key)!.push(edge)
+    return index
+  }
+  // A link read either way round (its reverse complement) gets one key, as
+  // getCanonicalEdgeKeyForPair does for strings. Node numbers stay far below
+  // 2^26, so the keys are exact integers.
+  const pairKey = (from: number, to: number): number =>
+    Math.min(from * 2 ** 26 + to, reverseOf[to]! * 2 ** 26 + reverseOf[from]!)
+
+  const edgeGroups = new Map<number, GraphEdge[]>()
+  for (const edge of graph.edges) {
+    const key = pairKey(indexOf(edge.from), indexOf(edge.to))
+    const group = edgeGroups.get(key)
+    if (group) {
+      group.push(edge)
+    } else {
+      edgeGroups.set(key, [edge])
+    }
   }
 
   // representativeEdge has to be chosen before traversals can be encoded
   // relative to it (forward vs. reverse-complement), so this builds the edge
   // shells first and fills in pathTraversals/pathIds in a second pass below.
   const edgeShells = new Map<
-    string,
+    number,
     {
+      key: string
       representativeEdge: GraphEdge
+      representativeFrom: number
+      representativeTo: number
       groupedEdges: GraphEdge[]
       traversals: number[]
       counts: number[]
@@ -213,9 +246,13 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
       reverseSlot: number
     }
   >()
-  for (const [key, groupedEdges] of edgeGroups) {
-    edgeShells.set(key, {
-      representativeEdge: chooseRepresentativeEdge(groupedEdges, nodesByKey),
+  for (const [pair, groupedEdges] of edgeGroups) {
+    const representativeEdge = chooseRepresentativeEdge(groupedEdges, nodesByKey)
+    edgeShells.set(pair, {
+      key: getCanonicalEdgeKey(groupedEdges[0]!),
+      representativeEdge,
+      representativeFrom: indexOf(representativeEdge.from),
+      representativeTo: indexOf(representativeEdge.to),
       groupedEdges,
       traversals: [],
       counts: [],
@@ -225,16 +262,49 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
     })
   }
 
+  // Each oriented node's outgoing links (both ways round of every edge
+  // group), so a path step finds its edge by scanning a node's few links
+  // rather than hashing a pair key per step.
+  const shells = [...edgeShells.values()]
+  const linkedNodes = reverseOf.length
+  const linkStart = new Int32Array(linkedNodes + 1)
+  const addLinks = (add: (from: number, to: number, shell: number) => void) =>
+    shells.forEach((shell, index) => {
+      const from = shell.representativeFrom
+      const to = shell.representativeTo
+      add(from, to, index)
+      if (reverseOf[to] !== from || reverseOf[from] !== to) {
+        add(reverseOf[to]!, reverseOf[from]!, index)
+      }
+    })
+  addLinks(from => linkStart[from + 1]!++)
+  for (let i = 0; i < linkedNodes; i++) linkStart[i + 1]! += linkStart[i]!
+  const linkTo = new Int32Array(linkStart[linkedNodes]!)
+  const linkShell = new Int32Array(linkStart[linkedNodes]!)
+  const linkFill = linkStart.slice(0, linkedNodes)
+  addLinks((from, to, shell) => {
+    linkTo[linkFill[from]!] = to
+    linkShell[linkFill[from]!++] = shell
+  })
+  const findShell = (from: number, to: number) => {
+    if (from >= linkedNodes) return undefined
+    for (let k = linkStart[from]!; k < linkStart[from + 1]!; k++) {
+      if (linkTo[k] === to) return shells[linkShell[k]!]
+    }
+    return undefined
+  }
+
   const paths = graph.paths ?? []
   const pathIndexByName = new Map(paths.map((path, index) => [path.name, index]))
 
   for (const path of paths) {
     const pathIndex = pathIndexByName.get(path.name)!
-    for (let i = 0; i < path.nodeIds.length - 1; i++) {
-      const from = path.nodeIds[i]!
-      const to = path.nodeIds[i + 1]!
-      const edgeKey = getCanonicalEdgeKeyForPair(from, to)
-      const shell = edgeShells.get(edgeKey)
+    const nodeIds = path.nodeIds
+    let to = nodeIds.length > 0 ? indexOf(nodeIds[0]!) : -1
+    for (let i = 0; i < nodeIds.length - 1; i++) {
+      const from = to
+      to = indexOf(nodeIds[i + 1]!)
+      const shell = findShell(from, to)
       if (!shell) continue
 
       // A path can traverse either this edge's stored direction or its
@@ -242,8 +312,7 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
       // only be decided once representativeEdge exists, unlike the
       // direction-agnostic canonical key used to find it above.
       const isForward =
-        from === shell.representativeEdge.from &&
-        to === shell.representativeEdge.to
+        from === shell.representativeFrom && to === shell.representativeTo
 
       if (shell.currentPathIndex !== pathIndex) {
         shell.currentPathIndex = pathIndex
@@ -262,8 +331,8 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
     }
   }
 
-  const edges = Array.from(edgeShells.entries(), ([key, shell]) => {
-    const { representativeEdge, groupedEdges, traversals, counts } = shell
+  const edges = Array.from(edgeShells.values(), shell => {
+    const { key, representativeEdge, groupedEdges, traversals, counts } = shell
     const pathTraversals = Int32Array.from(traversals)
 
     const pathIndexSet = new Set<number>()
@@ -285,6 +354,61 @@ export function buildDisplayGraph(graph: Graph): DisplayGraph {
   })
 
   return { nodes, nodesByKey, edges }
+}
+
+// The display graph depends only on the graph, so it is built once per graph
+// rather than again whenever the canvas remounts (every Redraw), the
+// statistics open, or React's StrictMode re-runs a memo.
+const displayGraphCache = new WeakMap<Graph, DisplayGraph>()
+
+export function getDisplayGraph(graph: Graph): DisplayGraph {
+  let displayGraph = displayGraphCache.get(graph)
+  if (!displayGraph) {
+    displayGraph = buildDisplayGraph(graph)
+    displayGraphCache.set(graph, displayGraph)
+  }
+  return displayGraph
+}
+
+const repeatedSegmentsCache = new WeakMap<Graph, Set<string>>()
+
+// Names of the paths that pass a segment more than once, in either
+// orientation (pathHasRepeatedSegments for every path), which can't be a
+// linear layout backbone. Segments are looked up by number, so checking every
+// step of every haplotype builds no strings.
+export function getPathsWithRepeatedSegments(graph: Graph): Set<string> {
+  const cached = repeatedSegmentsCache.get(graph)
+  if (cached) return cached
+
+  const { names, orientedIndex } = getSegmentIndex(graph)
+  const lastPathSeen = new Int32Array(names.length).fill(-1)
+  const repeated = new Set<string>()
+  ;(graph.paths ?? []).forEach((path, pathIndex) => {
+    // A step whose segment isn't in the graph (no S-line) falls back to
+    // comparing names.
+    let unknownSegments: Set<string> | null = null
+    for (const nodeId of path.nodeIds) {
+      const oriented = orientedIndex.get(nodeId)
+      if (oriented === undefined) {
+        const segment = stripNodeOrientation(nodeId)
+        unknownSegments ??= new Set()
+        if (unknownSegments.has(segment)) {
+          repeated.add(path.name)
+          return
+        }
+        unknownSegments.add(segment)
+        continue
+      }
+      const segment = oriented >> 1
+      if (lastPathSeen[segment] === pathIndex) {
+        repeated.add(path.name)
+        return
+      }
+      lastPathSeen[segment] = pathIndex
+    }
+  })
+  repeatedSegmentsCache.set(graph, repeated)
+  return repeated
 }
 
 export interface EdgePathGroup {

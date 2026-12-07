@@ -73,7 +73,7 @@ export function GeneSearch({
         aria-expanded={showSuggestions}
         aria-controls={`${id}-suggestions`}
         value={query}
-        placeholder={assembly ? `${assembly} gene, e.g. AMY1C` : 'No GRCh38/CHM13 track'}
+        placeholder={assembly ? `${assembly} gene, e.g. RHD` : 'No GRCh38/CHM13 track'}
         disabled={disabled || !assembly}
         onFocus={() => {
           ensureGeneIndex()

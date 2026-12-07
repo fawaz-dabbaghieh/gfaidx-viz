@@ -1,4 +1,13 @@
-import { memo, useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import {
+  type Ref,
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+} from 'react'
 import {
   useFloating,
   offset,
@@ -14,7 +23,7 @@ import type {
   ColorScheme,
 } from '../types'
 import {
-  buildDisplayGraph,
+  getDisplayGraph,
   filterDisplayGraphByPaths,
   updateDisplayGraphNodePositions,
   resolveDisplaySegments,
@@ -30,7 +39,44 @@ import {
   type SelectionInfo,
 } from './SelectionInfoPanel'
 import { clampZoom } from '../utils/zoom'
+import { getWalkIndex } from '../utils/walkIndex'
+import { haplotypeSharingColor } from '../utils/haplotypeSharingColor'
+import { getRGFAMaxRank, rgfaRank, rgfaRankColor } from '../utils/rgfaRank'
 import { type GeneRecord, stripPanSNPrefix } from '../utils/geneTrackBed'
+import {
+  type FigureHandle,
+  type FigureLegend,
+  exportFigure,
+  figureFileName,
+} from '../utils/figureExport'
+import {
+  GENE_MINUS_COLOR,
+  GENE_PLUS_COLOR,
+  type GeneDescription,
+  NOT_IN_GENE_COLOR,
+  describeGenesAtNode,
+  geneColorAt,
+  getGeneNodeMap,
+  listGenes,
+  nodeCoordinate,
+  selectedGeneDetails,
+  selectedGeneIntervals,
+} from '../utils/geneNodes'
+import { type ColorScaleName, DEFAULT_COLOR_SCALE } from '../utils/colorScales'
+import { getSegmentIndex } from '../utils/segments'
+import {
+  type FollowedPath,
+  WALKS_AGAINST,
+  WALKS_MINUS,
+  WALKS_PLUS,
+  describeFollowedNode,
+} from '../utils/followPath'
+import {
+  BUBBLE_HIGHLIGHT_COLORS,
+  type BubbleNodeRole,
+  type BubbleSet,
+  bubblesAtNode,
+} from '../utils/bubbleGun'
 
 // A point in the reference-path coordinate ruler's piecewise-linear mapping
 // between a node's world-space x position and its base-pair offset along the
@@ -240,6 +286,8 @@ interface GraphCanvasProps {
   height?: number
   isDarkMode?: boolean
   colorScheme?: ColorScheme
+  // The color scale for position along a gene (Genes color scheme).
+  colorScale?: ColorScaleName
   zoom?: number
   zoomRequestId?: number
   onInternalZoomChange?: (zoom: number) => void
@@ -270,18 +318,47 @@ interface GraphCanvasProps {
   // reference path's sequence name happens inside this component, where
   // referencePathCoordinates is already computed.
   geneTrackAnnotations?: GeneRecord[]
+  // Every gene for this graph, drawn or not: for the Genes color scheme and
+  // the gene line in the node hover and info panel. They are placed on
+  // geneReferencePath, whatever the layout.
+  geneAnnotations?: GeneRecord[]
+  geneReferencePath?: string
   // Where the genes come from (a BED file name or the built-in set), shown
   // in the info panel for a clicked gene.
   geneTrackSource?: string | null
+  // The gene open in the info panel and which of it to highlight: 'gene',
+  // or exon and intron keys ('exon:3'). Kept by App, so the Structure view
+  // shows the same.
+  selectedGene?: GeneRecord | null
+  selectedGeneParts?: ReadonlySet<string>
+  onSelectGene?: (gene: GeneRecord | null) => void
+  onGenePartsChange?: (parts: ReadonlySet<string>) => void
   // Feature C (copy-number track): names of paths the user has toggled on in
   // the Paths legend, each drawn as its own colored line.
   copyNumberPathNames?: string[]
+  // Found automatically for every loaded graph: a clicked node lists the
+  // bubbles it is in, and one of them can be highlighted.
+  bubbles?: BubbleSet | null
+  // Index into bubbles.bubbles of the highlighted bubble, picked in the info
+  // panel or the Bubbles tab.
+  highlightedBubble?: number | null
+  onHighlightBubble?: (bubbleIndex: number | null) => void
+  // Bumped to zoom the view to the highlighted bubble.
+  focusBubbleRequestId?: number
+  // Nodes of a traversal through the highlighted bubble, drawn apart from
+  // the rest of its inside.
+  highlightedRoute?: string[] | null
+  // A path followed in the Paths tab: the nodes it doesn't walk fade, those
+  // it walks against the reference are hatched, with chevrons its way.
+  followedPath?: FollowedPath | null
   onUseAsStartNode?: (nodeId: string) => void
   // Sized by App, which also fits the canvas into whatever width is left.
   infoPanelWidth?: number
   infoPanelMaxWidth?: number
   onInfoPanelWidthChange?: (width: number) => void
   debugHitboxes?: boolean // Hidden flag to visualize edge hit areas
+  // For the app's Export button and shortcut.
+  figureRef?: Ref<FigureHandle>
 }
 
 const SEQUENCE_PREVIEW_CUTOFF = 100
@@ -300,6 +377,179 @@ const MAX_DRAWN_REPEATS_PER_PATH = 5
 const ROTATION_RADIANS_PER_PIXEL = 0.002
 const MAX_ROTATION_STEP = Math.PI / 15
 const NO_PATH_TRAVERSALS: Int32Array = new Int32Array(0)
+const NO_GENES: GeneRecord[] = []
+// Paths listed in an exported figure's legend before "and N more".
+const FIGURE_MAX_KEYS = 30
+
+// Where draw() paints for an exported figure.
+interface FigureTarget {
+  ctx: CanvasRenderingContext2D
+  scale: number
+  x: number
+  y: number
+}
+const NO_GENE_PARTS: ReadonlySet<string> = new Set()
+// While a gene's parts are picked, everything else fades toward the
+// background: nodes by this much, opaque, so a node's pieces don't darken
+// where they overlap; edges (already translucent), labels and highlight
+// halos to this opacity.
+const GENE_PICK_FADE = 0.8
+const GENE_PICK_ALPHA = 0.2
+function fadedRgb([r, g, b]: readonly number[], isDarkMode: boolean): string {
+  const background = isDarkMode ? 26 : 255
+  const fade = (value: number) =>
+    Math.round(value + (background - value) * GENE_PICK_FADE)
+  return `rgb(${fade(r!)},${fade(g!)},${fade(b!)})`
+}
+
+// Calls mark(x, y, dx, dy) every `spacing` px along a line on screen, from
+// spacing / 2, with the line's unit direction there.
+function alongLine(
+  points: { x: number; y: number }[],
+  spacing: number,
+  mark: (x: number, y: number, dx: number, dy: number) => void,
+) {
+  let next = spacing / 2
+  let travelled = 0
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!
+    const b = points[i]!
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    if (length === 0) continue
+    const dx = (b.x - a.x) / length
+    const dy = (b.y - a.y) / length
+    for (; next <= travelled + length; next += spacing) {
+      mark(a.x + dx * (next - travelled), a.y + dy * (next - travelled), dx, dy)
+    }
+    travelled += length
+  }
+}
+
+// Diagonal stripes for nodes a followed path walks against the reference
+// (like inverted blocks in the Structure view), one tile per theme. As a
+// pattern they are anchored to the canvas, so they run on across nodes too
+// short on screen for stripes of their own.
+const hatchTiles: Partial<Record<'light' | 'dark', HTMLCanvasElement>> = {}
+function hatchPattern(
+  ctx: CanvasRenderingContext2D,
+  isDarkMode: boolean,
+): CanvasPattern | null {
+  const theme = isDarkMode ? 'dark' : 'light'
+  let tile = hatchTiles[theme]
+  if (!tile) {
+    tile = document.createElement('canvas')
+    tile.width = 6
+    tile.height = 6
+    const tileCtx = tile.getContext('2d')
+    if (!tileCtx) return null
+    // Dark on both themes: white stripes vanish on the pale colors.
+    tileCtx.strokeStyle = isDarkMode ? 'rgba(0,0,0,0.7)' : 'rgba(0,0,0,0.5)'
+    tileCtx.lineWidth = 2
+    tileCtx.beginPath()
+    for (const offset of [-6, 0, 6]) {
+      tileCtx.moveTo(offset, 6)
+      tileCtx.lineTo(offset + 6, 0)
+    }
+    tileCtx.stroke()
+    hatchTiles[theme] = tile
+  }
+  return ctx.createPattern(tile, 'repeat')
+}
+
+// A followed path's way through a node: hatched where it walks the node
+// against the reference, and chevrons pointing its way once the node is
+// long enough on screen.
+const FOLLOW_CHEVRON_SPACING = 14
+const FOLLOW_CHEVRON_MIN_LENGTH = 8
+function drawFollowMarks(
+  ctx: CanvasRenderingContext2D,
+  points: { x: number; y: number }[],
+  walks: number,
+  // The node is drawn from its - strand's start (its id ends in '-').
+  drawnReversed: boolean,
+  width: number,
+  hatch: CanvasPattern | null,
+  isDarkMode: boolean,
+) {
+  const half = width / 2
+  ctx.save()
+  if (walks & WALKS_AGAINST && hatch) {
+    // Round ends like the node's, so a node too short to see is still a
+    // hatched dot.
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = hatch
+    ctx.lineWidth = width
+    ctx.beginPath()
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+    ctx.stroke()
+  }
+  const plus = (walks & WALKS_PLUS) !== 0
+  let length = 0
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y)
+  }
+  if (plus !== ((walks & WALKS_MINUS) !== 0) && length >= FOLLOW_CHEVRON_MIN_LENGTH) {
+    const sign = plus !== drawnReversed ? 1 : -1
+    const arm = half + 1
+    ctx.strokeStyle = isDarkMode ? '#fff' : '#111'
+    ctx.lineWidth = 1.5
+    ctx.lineCap = 'butt'
+    ctx.lineJoin = 'miter'
+    ctx.beginPath()
+    // One in the middle of a node shorter than the spacing.
+    alongLine(points, Math.min(FOLLOW_CHEVRON_SPACING, length), (x, y, dx, dy) => {
+      const ax = dx * sign
+      const ay = dy * sign
+      ctx.moveTo(x - (ax + dy) * arm, y - (ay - dx) * arm)
+      ctx.lineTo(x, y)
+      ctx.lineTo(x - (ax - dy) * arm, y - (ay + dx) * arm)
+    })
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// Strokes a polyline piece by piece, each piece with a gradient sampled from
+// styleAt(fraction along the whole line), for drawing that changes along a
+// node: its stretch of a gene, or the part of it that is picked.
+function strokeAlongLine(
+  ctx: CanvasRenderingContext2D,
+  points: { x: number; y: number }[],
+  styleAt: (fraction: number) => string,
+) {
+  const along = [0]
+  for (let i = 1; i < points.length; i++) {
+    along.push(
+      along[i - 1]! +
+        Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y),
+    )
+  }
+  const total = along[along.length - 1]!
+  if (total < 1) {
+    ctx.strokeStyle = styleAt(0.5)
+    ctx.beginPath()
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+    ctx.stroke()
+    return
+  }
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1]!
+    const to = points[i]!
+    const pieceLength = along[i]! - along[i - 1]!
+    if (pieceLength <= 0) continue
+    const gradient = ctx.createLinearGradient(from.x, from.y, to.x, to.y)
+    const samples = Math.max(1, Math.min(256, Math.ceil(pieceLength / 3)))
+    for (let k = 0; k <= samples; k++) {
+      const t = k / samples
+      gradient.addColorStop(t, styleAt((along[i - 1]! + pieceLength * t) / total))
+    }
+    ctx.strokeStyle = gradient
+    ctx.beginPath()
+    ctx.moveTo(from.x, from.y)
+    ctx.lineTo(to.x, to.y)
+    ctx.stroke()
+  }
+}
 
 // Keep accumulated angles bounded so trigonometric calculations remain stable
 // after long rotation sessions.
@@ -341,6 +591,7 @@ function GraphCanvasComponent({
   height = 600,
   isDarkMode = true,
   colorScheme = 'uniform',
+  colorScale = DEFAULT_COLOR_SCALE,
   zoom,
   zoomRequestId = 0,
   onInternalZoomChange,
@@ -360,13 +611,26 @@ function GraphCanvasComponent({
   nodeLabelOverrides,
   nodeCsvMetadata,
   geneTrackAnnotations,
+  geneAnnotations = NO_GENES,
+  geneReferencePath = '',
   geneTrackSource = null,
+  selectedGene = null,
+  selectedGeneParts = NO_GENE_PARTS,
+  onSelectGene,
+  onGenePartsChange,
   copyNumberPathNames,
+  bubbles = null,
+  highlightedBubble = null,
+  onHighlightBubble,
+  focusBubbleRequestId = 0,
+  highlightedRoute = null,
+  followedPath = null,
   onUseAsStartNode,
   infoPanelWidth = SELECTION_INFO_PANEL_DEFAULT_WIDTH,
   infoPanelMaxWidth = infoPanelWidth,
   onInfoPanelWidthChange,
   debugHitboxes = false,
+  figureRef,
 }: GraphCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [transform, setTransform] = useState<Transform>({
@@ -383,6 +647,7 @@ function GraphCanvasComponent({
   })
   const handledZoomRequestIdRef = useRef(zoomRequestId)
   const handledFocusRequestIdRef = useRef(focusNodeRequestId)
+  const handledBubbleFocusRequestIdRef = useRef(focusBubbleRequestId)
   const zoomReportFrameRef = useRef<number | null>(null)
   const pendingZoomReportRef = useRef<number | null>(null)
   const [hoveredNode, setHoveredNode] = useState<string | null>(null)
@@ -417,9 +682,6 @@ function GraphCanvasComponent({
     { binIndex: number; screenX: number }[]
   >([])
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
-  // A clicked gene in the gene track, shown in the info panel instead of a
-  // node or connection (only one of the three is ever selected).
-  const [selectedGene, setSelectedGene] = useState<GeneRecord | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 })
@@ -631,9 +893,9 @@ function GraphCanvasComponent({
   // Topology (including the expensive per-path traversal walk) only depends
   // on the graph itself, never on a specific layout's node positions - see
   // buildDisplayGraph's own comment. Positions are layered on separately
-  // below via updateDisplayGraphNodePositions, so this memo now only
-  // recomputes when a new graph is loaded instead of on every redraw.
-  const displayGraphTopology = useMemo(() => buildDisplayGraph(graph), [graph])
+  // below via updateDisplayGraphNodePositions. It is cached per graph, so a
+  // canvas remounted by Redraw doesn't rebuild it.
+  const displayGraphTopology = useMemo(() => getDisplayGraph(graph), [graph])
   const visibleDisplayGraphTopology = useMemo(() => {
     if (!filterToSelectedPaths || !visiblePathIds) {
       return displayGraphTopology
@@ -836,6 +1098,63 @@ function GraphCanvasComponent({
     setTransform(nextTransform)
   }, [zoom, zoomRequestId, width, height])
 
+  // Centers the view on a graph-space box, zoomed so the box (times
+  // `context`, for some surroundings) fills the canvas, but never zoomed out
+  // past the whole-graph fit.
+  const focusViewOnBox = useCallback(
+    (
+      minX: number,
+      maxX: number,
+      minY: number,
+      maxY: number,
+      context: number,
+    ) => {
+      const nodeWidth = maxX - minX
+      const nodeHeight = maxY - minY
+      const rotation = transformRef.current.rotation
+      const rotationCosine = Math.cos(rotation)
+      const rotationSine = Math.sin(rotation)
+      // Project the box through the current rotation so focus scaling
+      // leaves similar surrounding context at every angle.
+      const rotatedNodeWidth =
+        Math.abs(nodeWidth * rotationCosine) +
+        Math.abs(nodeHeight * rotationSine)
+      const rotatedNodeHeight =
+        Math.abs(nodeWidth * rotationSine) +
+        Math.abs(nodeHeight * rotationCosine)
+      const focusWidth = Math.max(rotatedNodeWidth * context, 80)
+      const focusHeight = Math.max(rotatedNodeHeight * context, 80)
+      const availableWidth = Math.max(width - 160, width * 0.5)
+      const availableHeight = Math.max(height - 160, height * 0.5)
+      const focusScale = Math.min(
+        availableWidth / focusWidth,
+        availableHeight / focusHeight,
+      )
+      const nextScale = clampZoom(
+        Math.max(boundsRef.current?.fitScale ?? 0, focusScale),
+      )
+      const centerX = (minX + maxX) / 2
+      const centerY = (minY + maxY) / 2
+      // Rotate the graph-space box center before solving the translation
+      // that places it at the center of the canvas.
+      const rotatedCenterX =
+        (centerX * rotationCosine - centerY * rotationSine) * nextScale
+      const rotatedCenterY =
+        (centerX * rotationSine + centerY * rotationCosine) * nextScale
+      const nextTransform = {
+        scale: nextScale,
+        rotation,
+        translateX: width / 2 - rotatedCenterX,
+        translateY: height / 2 - rotatedCenterY,
+      }
+
+      transformRef.current = nextTransform
+      setTransform(nextTransform)
+      reportInternalZoom(nextScale)
+    },
+    [height, reportInternalZoom, width],
+  )
+
   useEffect(() => {
     if (!focusNodeId) return
     if (handledFocusRequestIdRef.current === focusNodeRequestId) return
@@ -863,61 +1182,13 @@ function GraphCanvasComponent({
       maxY = Math.max(maxY, segment.y)
     })
 
-    const nodeWidth = maxX - minX
-    const nodeHeight = maxY - minY
-    const rotation = transformRef.current.rotation
-    const rotationCosine = Math.cos(rotation)
-    const rotationSine = Math.sin(rotation)
-    // Project the node's bounding box through the current rotation so focus
-    // scaling leaves similar surrounding context at every angle.
-    const rotatedNodeWidth =
-      Math.abs(nodeWidth * rotationCosine) +
-      Math.abs(nodeHeight * rotationSine)
-    const rotatedNodeHeight =
-      Math.abs(nodeWidth * rotationSine) +
-      Math.abs(nodeHeight * rotationCosine)
-    const focusWidth = Math.max(rotatedNodeWidth * 4, 80)
-    const focusHeight = Math.max(rotatedNodeHeight * 4, 80)
-    const availableWidth = Math.max(width - 160, width * 0.5)
-    const availableHeight = Math.max(height - 160, height * 0.5)
-    const focusScale = Math.min(
-      availableWidth / focusWidth,
-      availableHeight / focusHeight,
-    )
-    const nextScale = clampZoom(
-      Math.max(boundsRef.current?.fitScale ?? 0, focusScale),
-    )
-    const centerX = (minX + maxX) / 2
-    const centerY = (minY + maxY) / 2
-    // Rotate the graph-space node center before solving the translation that
-    // places it at the center of the canvas.
-    const rotatedCenterX =
-      (centerX * rotationCosine - centerY * rotationSine) * nextScale
-    const rotatedCenterY =
-      (centerX * rotationSine + centerY * rotationCosine) * nextScale
-    const nextTransform = {
-      scale: nextScale,
-      rotation,
-      translateX: width / 2 - rotatedCenterX,
-      translateY: height / 2 - rotatedCenterY,
-    }
-
-    transformRef.current = nextTransform
-    setTransform(nextTransform)
+    focusViewOnBox(minX, maxX, minY, maxY, 4)
     setSelectedNode(targetNode.representativeId)
     setSelectedEdgeKey(null)
-    setSelectedGene(null)
+    onSelectGene?.(null)
     setHoveredNode(null)
     setHoveredEdge(null)
-    reportInternalZoom(nextScale)
-  }, [
-    displayGraph.nodes,
-    focusNodeId,
-    focusNodeRequestId,
-    height,
-    reportInternalZoom,
-    width,
-  ])
+  }, [displayGraph.nodes, focusNodeId, focusNodeRequestId, focusViewOnBox, onSelectGene])
 
   const pathColors = useMemo(() => {
     const colors = new Map<string, string>()
@@ -989,13 +1260,85 @@ function GraphCanvasComponent({
     setHoveredEdge(null)
     setSelectedNode(null)
     setSelectedEdgeKey(null)
-    setSelectedGene(null)
   }, [visibleDisplayGraphTopology])
 
-  // A different gene set or reference makes the clicked gene stale.
+  // The highlighted bubble's nodes, its two ends and a picked traversal's
+  // route drawn apart from the rest.
+  const highlightedBubbleRoles = useMemo(() => {
+    const bubble =
+      highlightedBubble === null ? undefined : bubbles?.bubbles[highlightedBubble]
+    if (!bubble) return null
+    const roles = new Map<string, BubbleNodeRole>()
+    for (const name of bubble.inside) roles.set(name, 'inside')
+    for (const name of highlightedRoute ?? []) roles.set(name, 'route')
+    roles.set(bubble.source, 'end')
+    roles.set(bubble.sink, 'end')
+    return roles
+  }, [bubbles, highlightedBubble, highlightedRoute])
+
+  // Zooms to the highlighted bubble when one is picked, in the Bubbles tab or
+  // the info panel.
   useEffect(() => {
-    setSelectedGene(null)
-  }, [geneTrackAnnotations, referencePathName, linearLayout])
+    if (handledBubbleFocusRequestIdRef.current === focusBubbleRequestId) return
+    handledBubbleFocusRequestIdRef.current = focusBubbleRequestId
+    if (!highlightedBubbleRoles) return
+
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    for (const displayNode of displayGraph.nodes) {
+      if (!highlightedBubbleRoles.has(displayNode.node.name)) continue
+      for (const segment of displayNode.segments) {
+        minX = Math.min(minX, segment.x)
+        maxX = Math.max(maxX, segment.x)
+        minY = Math.min(minY, segment.y)
+        maxY = Math.max(maxY, segment.y)
+      }
+    }
+    if (minX === Infinity) return
+
+    focusViewOnBox(minX, maxX, minY, maxY, 1.5)
+  }, [
+    displayGraph.nodes,
+    focusBubbleRequestId,
+    highlightedBubbleRoles,
+    focusViewOnBox,
+  ])
+
+  // Where each reference node sits among the genes, for the Genes color
+  // scheme, a selected gene and the info panel's gene list (App builds the
+  // same cached map as soon as there are genes).
+  const geneMap = useMemo(() => {
+    if (geneAnnotations.length === 0) return null
+    const result = getGeneNodeMap(graph, geneAnnotations, geneReferencePath)
+    return 'map' in result ? result.map : null
+  }, [graph, geneAnnotations, geneReferencePath])
+  // Nodes in genes are drawn in color along their length.
+  const geneDrawMap = colorScheme === 'genes' ? geneMap : null
+
+  // The selected gene's picked parts: the nodes they touch, and whether a
+  // point along a node is in them, so exactly those bases are outlined.
+  const genePick = useMemo(() => {
+    if (!selectedGene || !geneMap || selectedGeneParts.size === 0) return null
+    const intervals = selectedGeneIntervals(selectedGene, selectedGeneParts)
+    const nodes = new Set<number>()
+    geneMap.refStart.forEach((start, node) => {
+      if (start < 0) return
+      const end = start + geneMap.nodeLength[node]!
+      if (intervals.some(([from, to]) => from < end && to > start)) {
+        nodes.add(node)
+      }
+    })
+    const covers = (node: number, forwardFraction: number) => {
+      const coordinate = nodeCoordinate(geneMap, node, forwardFraction)
+      return (
+        coordinate !== null &&
+        intervals.some(([from, to]) => from <= coordinate && coordinate < to)
+      )
+    }
+    return { nodes, covers }
+  }, [geneMap, selectedGene, selectedGeneParts])
 
   // Colors depend on graph data and user settings, not the viewport. Cache
   // them so wheel/pan redraws only perform a map lookup per visible node.
@@ -1011,6 +1354,9 @@ function GraphCanvasComponent({
         maxDepth = Math.max(maxDepth, node.depth)
       })
     }
+    const walkIndex = colorScheme === 'haplotypes' ? getWalkIndex(graph) : null
+    const maxRank = colorScheme === 'rgfaRank' ? getRGFAMaxRank(graph) : null
+    const { indexByName } = getSegmentIndex(graph)
 
     const computeNodeColor = (
       node: GraphNode,
@@ -1126,6 +1472,26 @@ function GraphCanvasComponent({
           }
         }
 
+        case 'haplotypes': {
+          const index = walkIndex!.nodeIndex.get(node.name)
+          return haplotypeSharingColor(
+            index === undefined ? 0 : walkIndex!.haplotypesVisiting[index]!,
+            walkIndex!.haplotypes.length,
+          )
+        }
+
+        case 'rgfaRank':
+          return rgfaRankColor(rgfaRank(node), maxRank ?? 0, isDarkMode)
+
+        case 'genes': {
+          // Nodes in genes are drawn in color along their length; this is
+          // the color at their middle, for anything drawn in one color.
+          const index = indexByName.get(node.name)!
+          return geneDrawMap?.hits[index]
+            ? geneColorAt(geneDrawMap, index, 0.5, isDarkMode, colorScale)
+            : NOT_IN_GENE_COLOR[isDarkMode ? 'dark' : 'light']
+        }
+
         case 'grey':
           // Medium grey color
           return [160, 160, 160]
@@ -1140,7 +1506,15 @@ function GraphCanvasComponent({
     })
 
     return colors
-  }, [colorScheme, graph.nodes, nodeColorOverrides, csvColorOverrides])
+  }, [
+    colorScheme,
+    colorScale,
+    graph,
+    isDarkMode,
+    geneDrawMap,
+    nodeColorOverrides,
+    csvColorOverrides,
+  ])
 
   const getNodeColor = useCallback(
     (node: GraphNode): [number, number, number] =>
@@ -1341,23 +1715,25 @@ function GraphCanvasComponent({
     }
   }, [getDisplayNodeSegments])
 
-  // Drawing function
-  const draw = useCallback(() => {
+  // Drawing function. An exported figure (target) has it draw the same into
+  // its own context, at its scale and offset.
+  const draw = useCallback((target?: FigureTarget) => {
     if (!layoutResult || !canvasRef.current || !boundsRef.current) return
 
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = target ? target.ctx : canvas.getContext('2d')
     if (!ctx) return
 
     // Only touch canvas.width/height (which clears the backing buffer) when
     // the resolved size actually changed; every other redraw just repaints.
-    const dpr = window.devicePixelRatio || 1
+    const dpr = target ? target.scale : window.devicePixelRatio || 1
     const lastSize = canvasSizeRef.current
     if (
-      !lastSize ||
-      lastSize.width !== width ||
-      lastSize.height !== height ||
-      lastSize.dpr !== dpr
+      !target &&
+      (!lastSize ||
+        lastSize.width !== width ||
+        lastSize.height !== height ||
+        lastSize.dpr !== dpr)
     ) {
       canvas.width = width * dpr
       canvas.height = height * dpr
@@ -1367,7 +1743,14 @@ function GraphCanvasComponent({
     }
     // setTransform (rather than scale) is used so the dpr scale is always
     // exactly reapplied, regardless of whether the buffer was just reset.
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.setTransform(
+      dpr,
+      0,
+      0,
+      dpr,
+      (target?.x ?? 0) * dpr,
+      (target?.y ?? 0) * dpr,
+    )
 
     // Clear canvas with theme-appropriate background
     ctx.fillStyle = isDarkMode ? '#1a1a1a' : '#ffffff'
@@ -1692,6 +2075,18 @@ function GraphCanvasComponent({
       return { minX, maxX, minY, maxY }
     }
 
+    // With a gene's parts picked, only edges between picked nodes stay.
+    const { indexByName } = getSegmentIndex(graph)
+    const isPickedName = (name: string) =>
+      genePick?.nodes.has(indexByName.get(name) ?? -1) ?? false
+    const isPickedNode = (nodeId: string) =>
+      isPickedName(stripNodeOrientation(nodeId))
+    // Following a path, so do only edges between nodes it walks.
+    const isFollowedName = (name: string) =>
+      (followedPath?.walks[indexByName.get(name) ?? -1] ?? 0) !== 0
+    const isFollowedNode = (nodeId: string) =>
+      isFollowedName(stripNodeOrientation(nodeId))
+
     // Draw single-mode base edges and then directional path overlays on top of
     // the same canonical geometry.
     displayGraph.edges.forEach((displayEdge, edgeIdx) => {
@@ -1717,6 +2112,12 @@ function GraphCanvasComponent({
         displayEdge.pathTraversals,
       )
       const numPaths = visiblePathTraversals.length
+      const { from, to } = displayEdge.representativeEdge
+      ctx.globalAlpha =
+        (genePick && !(isPickedNode(from) && isPickedNode(to))) ||
+        (followedPath && !(isFollowedNode(from) && isFollowedNode(to)))
+          ? GENE_PICK_ALPHA
+          : 1
 
       if (!drawPaths || numPaths === 0) {
         const edgeColor = isHovered ? '#aaa' : '#777'
@@ -1759,6 +2160,7 @@ function GraphCanvasComponent({
         })
       }
     })
+    ctx.globalAlpha = 1
 
     // DEBUG: Draw edge hit areas in transparent pink
     if (debugHitboxes) {
@@ -1880,7 +2282,8 @@ function GraphCanvasComponent({
     }
 
     // Draw one visible node per contig rather than one node per orientation.
-    displayGraph.nodes.forEach(displayNode => {
+    const hatch = followedPath ? hatchPattern(ctx, isDarkMode) : null
+    const drawNode = (displayNode: (typeof displayGraph.nodes)[number]) => {
       const { representativeId, node, segments } = displayNode
       if (segments.length === 0) return
 
@@ -1901,25 +2304,110 @@ function GraphCanvasComponent({
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
 
-      ctx.beginPath()
-      segments.forEach((segment, i) => {
-        const p = transformPoint(segment.x, segment.y)
-        if (i === 0) {
-          ctx.moveTo(p.x, p.y)
-        } else {
-          ctx.lineTo(p.x, p.y)
-        }
-      })
+      const points = segments.map(segment =>
+        transformPoint(segment.x, segment.y),
+      )
+      const tracePath = () => {
+        ctx.beginPath()
+        points.forEach((p, i) =>
+          i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y),
+        )
+      }
+
+      // Gene-wise drawing samples the node's reference bases along its
+      // line; a '-' node is drawn along its reverse strand.
+      const segmentIndex =
+        geneDrawMap || genePick || followedPath
+          ? indexByName.get(node.name)
+          : undefined
+      const forward = (fraction: number) =>
+        node.id.endsWith('-') ? 1 - fraction : fraction
+      // With a gene's parts picked, the rest fades: nodes they don't touch,
+      // and the bases outside them of the nodes they do.
+      const pickedNode =
+        genePick && segmentIndex !== undefined && genePick.nodes.has(segmentIndex)
+          ? segmentIndex
+          : null
+      // Following a path, the nodes it doesn't walk fade too.
+      const followed =
+        followedPath && segmentIndex !== undefined
+          ? followedPath.walks[segmentIndex]!
+          : 0
+      const faded =
+        (genePick !== null && pickedNode === null) ||
+        (followedPath !== null && followed === 0)
+
+      ctx.globalAlpha = faded ? GENE_PICK_ALPHA : 1
+      tracePath()
 
       if (isSelected) {
         ctx.strokeStyle = isDarkMode ? '#ffd54f' : '#b45309'
         ctx.lineWidth = contigThickness + 8
         ctx.stroke()
+      } else {
+        const bubbleRole = highlightedBubbleRoles?.get(node.name)
+        if (bubbleRole) {
+          ctx.strokeStyle =
+            BUBBLE_HIGHLIGHT_COLORS[bubbleRole][isDarkMode ? 'dark' : 'light']
+          ctx.lineWidth = contigThickness + 6
+          ctx.stroke()
+        }
       }
 
-      ctx.strokeStyle = `rgb(${color.join(',')})`
+      ctx.globalAlpha = 1
       ctx.lineWidth = isHovered ? contigThickness + 1 : contigThickness
-      ctx.stroke()
+      // Genes color scheme: in color along the node's length, so a long
+      // node shows its own stretch of the gene, with exons, introns and
+      // the gene's ends where they fall.
+      const geneColored =
+        geneDrawMap &&
+        segmentIndex !== undefined &&
+        geneDrawMap.hits[segmentIndex] &&
+        !csvColorOverrides?.[node.id] &&
+        !nodeColorOverrides?.[node.id]
+          ? geneDrawMap
+          : null
+      const rgbAt = (fraction: number) =>
+        geneColored
+          ? geneColorAt(
+              geneColored,
+              segmentIndex!,
+              forward(fraction),
+              isDarkMode,
+              colorScale,
+            )
+          : color
+      const styleAt = (fraction: number) =>
+        genePick || faded
+          ? fadedRgb(rgbAt(fraction), isDarkMode)
+          : `rgb(${rgbAt(fraction).join(',')})`
+      if (geneColored) {
+        strokeAlongLine(ctx, points, styleAt)
+      } else {
+        tracePath()
+        ctx.strokeStyle = styleAt(0.5)
+        ctx.stroke()
+      }
+      // The picked bases, in color over the faded node.
+      if (pickedNode !== null) {
+        strokeAlongLine(ctx, points, fraction => {
+          const [r, g, b] = rgbAt(fraction)
+          const alpha = genePick!.covers(pickedNode, forward(fraction)) ? 1 : 0
+          return `rgba(${r},${g},${b},${alpha})`
+        })
+      }
+      if (followed) {
+        drawFollowMarks(
+          ctx,
+          points,
+          followed,
+          node.id.endsWith('-'),
+          ctx.lineWidth,
+          hatch,
+          isDarkMode,
+        )
+      }
+      ctx.globalAlpha = faded ? GENE_PICK_ALPHA : 1
 
       // Draw node label if labels are enabled and node is long enough - or,
       // regardless of length, if a CSV gave this node an explicit label
@@ -1944,7 +2432,19 @@ function GraphCanvasComponent({
         ctx.textBaseline = 'bottom'
         ctx.fillText(csvLabel ?? node.name, midPoint.x, midPoint.y - 5)
       }
+    }
+    // A picked gene's nodes and a followed path's go last, so faded
+    // neighbours don't cover their ends.
+    const inFront = (name: string) => isPickedName(name) || isFollowedName(name)
+    displayGraph.nodes.forEach(displayNode => {
+      if (!inFront(displayNode.node.name)) drawNode(displayNode)
     })
+    if (genePick || followedPath) {
+      displayGraph.nodes.forEach(displayNode => {
+        if (inFront(displayNode.node.name)) drawNode(displayNode)
+      })
+    }
+    ctx.globalAlpha = 1
 
     // Reference-path coordinate ruler: only a straightened path has a single
     // meaningful coordinate axis, so this is skipped otherwise. The ruler is
@@ -2111,8 +2611,8 @@ function GraphCanvasComponent({
             const geneColor = isHoveredGene
               ? '#f0a500'
               : gene.strand === '-'
-                ? '#c2554d'
-                : '#3f7fbf'
+                ? GENE_MINUS_COLOR
+                : GENE_PLUS_COLOR
             ctx.fillStyle = geneColor
 
             if (gene.exons && boxWidth >= 6) {
@@ -2435,8 +2935,15 @@ function GraphCanvasComponent({
     hoveredEdge,
     selectedNode,
     selectedEdgeKey,
+    highlightedBubbleRoles,
     isDarkMode,
+    colorScale,
     getNodeColor,
+    geneDrawMap,
+    genePick,
+    followedPath,
+    csvColorOverrides,
+    nodeColorOverrides,
     displayGraph,
     nodeBoundsByKey,
     pathColors,
@@ -2662,7 +3169,7 @@ function GraphCanvasComponent({
         // early also keeps a gene click from starting a pan, since the track
         // sits over the same canvas.
         if (hoveredGene) {
-          setSelectedGene(hoveredGene.gene)
+          onSelectGene?.(hoveredGene.gene)
           setSelectedNode(null)
           setSelectedEdgeKey(null)
           return
@@ -2674,7 +3181,7 @@ function GraphCanvasComponent({
           setDraggingNodeId(hoveredNode)
           setSelectedNode(hoveredNode)
           setSelectedEdgeKey(null)
-          setSelectedGene(null)
+          onSelectGene?.(null)
         } else {
           // Prepare for view panning. Selection only changes on mouseup, and
           // only if the pointer didn't move, so panning keeps the panel.
@@ -2682,7 +3189,7 @@ function GraphCanvasComponent({
         }
       }
     },
-    [hoveredNode, hoveredGene],
+    [hoveredNode, hoveredGene, onSelectGene],
   )
 
   // Handle mouse move
@@ -3120,7 +3627,8 @@ function GraphCanvasComponent({
   const handleMouseUp = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       // A click (not a pan) on a connection selects it for the info panel;
-      // on empty space it clears the panel. Nodes are selected on mousedown.
+      // on empty space it clears the panel and any highlighted bubble. Nodes
+      // are selected on mousedown.
       const pointerDown = pointerDownRef.current
       pointerDownRef.current = null
       if (
@@ -3133,20 +3641,52 @@ function GraphCanvasComponent({
           hoveredEdge !== null ? displayGraph.edges[hoveredEdge] : undefined
         setSelectedEdgeKey(clickedEdge?.key ?? null)
         setSelectedNode(null)
-        setSelectedGene(null)
+        // An open gene stays through a click on empty canvas.
+        if (clickedEdge) onSelectGene?.(null)
+        if (!clickedEdge) onHighlightBubble?.(null)
       }
 
       setIsDragging(false)
       setIsDraggingNode(false)
       setDraggingNodeId(null)
     },
-    [draggingNodeId, hoveredEdge, displayGraph.edges],
+    [draggingNodeId, hoveredEdge, displayGraph.edges, onHighlightBubble, onSelectGene],
   )
 
   const isPathVisible = useCallback(
     (pathName: string) =>
       drawPaths && (!visiblePathIds || visiblePathIds.has(pathName)),
     [drawPaths, visiblePathIds],
+  )
+
+  // Where the node sits in each gene it is in (see describeGeneHit).
+  const genesAtNode = useCallback(
+    (nodeName: string): GeneDescription[] => {
+      if (geneAnnotations.length === 0) return []
+      const result = getGeneNodeMap(graph, geneAnnotations, geneReferencePath)
+      if (!('map' in result)) return []
+      const index = getSegmentIndex(graph).indexByName.get(nodeName)
+      return index === undefined ? [] : describeGenesAtNode(result.map, index)
+    },
+    [graph, geneAnnotations, geneReferencePath],
+  )
+
+  // How many haplotypes carry a node, from the walk index (built on the
+  // first click, then cached for the graph).
+  const haplotypesAtNode = useCallback(
+    (nodeName: string) => {
+      if (!graph.paths?.length) return null
+      const walkIndex = getWalkIndex(graph)
+      // A single path (e.g. an rGFA's reference) would read "1 of 1".
+      if (walkIndex.haplotypes.length < 2) return null
+      const index = walkIndex.nodeIndex.get(nodeName)
+      return {
+        count: index === undefined ? 0 : walkIndex.haplotypesVisiting[index]!,
+        total: walkIndex.haplotypes.length,
+        visits: index === undefined ? 0 : walkIndex.totalVisits[index]!,
+      }
+    },
+    [graph],
   )
 
   // Built from the topology rather than the positioned displayGraph so
@@ -3164,8 +3704,19 @@ function GraphCanvasComponent({
       sequencePreview: sequence ? formatSequencePreview(sequence) : null,
       csvMetadata: nodeCsvMetadata?.[displayNode.node.id],
       paths: countPathVisitsToNode(displayNode, graph.paths ?? []),
+      haplotypes: haplotypesAtNode(displayNode.node.name),
+      genes: genesAtNode(displayNode.node.name),
+      bubbles: bubbles ? bubblesAtNode(bubbles, displayNode.node.name) : null,
     }
-  }, [selectedNode, visibleDisplayGraphTopology, nodeCsvMetadata, graph.paths])
+  }, [
+    selectedNode,
+    visibleDisplayGraphTopology,
+    nodeCsvMetadata,
+    graph.paths,
+    haplotypesAtNode,
+    genesAtNode,
+    bubbles,
+  ])
 
   const selectedEdgeInfo = useMemo((): SelectionInfo | null => {
     if (!selectedEdgeKey) return null
@@ -3191,24 +3742,149 @@ function GraphCanvasComponent({
   // node-to-bp spans the ruler uses.
   const selectedGeneInfo = useMemo((): SelectionInfo | null => {
     if (!selectedGene) return null
-    const spans = referencePathCoordinates?.backboneNodeSpans ?? []
+    if (!geneMap) {
+      const spans = referencePathCoordinates?.backboneNodeSpans ?? []
+      return {
+        kind: 'gene',
+        gene: selectedGene,
+        source: geneTrackSource,
+        referencePathName,
+        referenceNodeNames: spans
+          .filter(
+            span =>
+              span.bpEnd > selectedGene.start && span.bpStart < selectedGene.end,
+          )
+          .map(span => span.bareName),
+        inGraph: null,
+        parts: [],
+        selectedParts: selectedGeneParts,
+      }
+    }
+    // From the gene map, so this works in any layout.
     return {
       kind: 'gene',
       gene: selectedGene,
       source: geneTrackSource,
-      referencePathName,
-      referenceNodeNames: spans
-        .filter(
-          span =>
-            span.bpEnd > selectedGene.start && span.bpStart < selectedGene.end,
-        )
-        .map(span => span.bareName),
+      ...selectedGeneDetails(graph, geneMap, selectedGene),
+      selectedParts: selectedGeneParts,
     }
-  }, [selectedGene, referencePathCoordinates, geneTrackSource, referencePathName])
+  }, [
+    selectedGene,
+    selectedGeneParts,
+    geneMap,
+    graph,
+    referencePathCoordinates,
+    geneTrackSource,
+    referencePathName,
+  ])
+
+  // The genes on the graph's stretch of the reference, for the info panel's
+  // list while nothing is selected.
+  const geneList = useMemo(() => (geneMap ? listGenes(geneMap) : []), [geneMap])
+  const closeGene = useCallback(() => onSelectGene?.(null), [onSelectGene])
+
+  // Zooms to the selected gene's picked parts.
+  const handleZoomToGenePick = useCallback(() => {
+    if (!genePick) return
+    const { indexByName } = getSegmentIndex(graph)
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    for (const displayNode of displayGraph.nodes) {
+      const index = indexByName.get(displayNode.node.name)
+      if (index === undefined || !genePick.nodes.has(index)) continue
+      for (const segment of displayNode.segments) {
+        minX = Math.min(minX, segment.x)
+        maxX = Math.max(maxX, segment.x)
+        minY = Math.min(minY, segment.y)
+        maxY = Math.max(maxY, segment.y)
+      }
+    }
+    if (minX !== Infinity) focusViewOnBox(minX, maxX, minY, maxY, 1.5)
+  }, [displayGraph.nodes, focusViewOnBox, genePick, graph])
+
+  // Export: what is in view, with the hover box if asked for, and legends
+  // (the app's for the color scheme, then the paths drawn, the copy-number
+  // lines and the gene track).
+  const canvasWrapperRef = useRef<HTMLDivElement>(null)
+  useImperativeHandle(
+    figureRef,
+    () => ({
+      exportFigure: async (format, includeHover, appLegends = []) => {
+        const canvas = canvasRef.current
+        if (!canvas || !layoutResult) return
+        const legends: FigureLegend[] = [...appLegends]
+        const paths = (graph.paths ?? []).filter(path => isPathVisible(path.name))
+        if (paths.length > 0) {
+          legends.push({
+            kind: 'keys',
+            title: 'Paths',
+            keys: paths
+              .slice(0, FIGURE_MAX_KEYS)
+              .map(path => ({ color: getPathColor(path.name), label: path.name })),
+            more: Math.max(0, paths.length - FIGURE_MAX_KEYS),
+          })
+        }
+        if (copyNumberTracks) {
+          legends.push({
+            kind: 'keys',
+            title: 'Copy number',
+            keys: Array.from(copyNumberTracks.tracks.keys(), name => ({
+              color: getPathColor(name),
+              label: name,
+            })),
+          })
+        }
+        if (geneTrackLanes) {
+          legends.push({
+            kind: 'keys',
+            title: 'Genes',
+            keys: [
+              { color: GENE_PLUS_COLOR, label: '+ strand' },
+              { color: GENE_MINUS_COLOR, label: '− strand' },
+            ],
+          })
+        }
+        await exportFigure(
+          {
+            width,
+            height,
+            theme: isDarkMode
+              ? { background: '#1a1a1a', text: '#e0e0e0', muted: '#9a9a9a' }
+              : { background: '#ffffff', text: '#222', muted: '#666' },
+            drawView: (ctx, scale, x, y) => draw({ ctx, scale, x, y }),
+            view: canvas,
+            hoverBox: includeHover
+              ? (canvasWrapperRef.current?.querySelector('[data-figure-box]') ?? null)
+              : null,
+            legends,
+          },
+          format,
+          figureFileName(graph.name, 'graph'),
+        )
+      },
+    }),
+    [
+      layoutResult,
+      graph,
+      isPathVisible,
+      getPathColor,
+      copyNumberTracks,
+      geneTrackLanes,
+      width,
+      height,
+      isDarkMode,
+      draw,
+    ],
+  )
 
   return (
     <div className="graph-canvas-with-info">
-      <div style={{ position: 'relative', display: 'inline-block' }}>
+      <div
+        ref={canvasWrapperRef}
+        style={{ position: 'relative', display: 'inline-block' }}
+      >
         <canvas
           ref={canvasRef}
           onMouseDown={handleMouseDown}
@@ -3235,6 +3911,7 @@ function GraphCanvasComponent({
             return (
               <div
                 ref={refs.setFloating}
+                data-figure-box
                 style={{
                   ...floatingStyles,
                   position: 'absolute',
@@ -3259,6 +3936,39 @@ function GraphCanvasComponent({
                     {node.length.toLocaleString()} bp • {node.depth.toFixed(2)}×
                     depth
                   </div>
+                  {followedPath && (
+                    <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                      {describeFollowedNode(
+                        followedPath,
+                        getSegmentIndex(graph).indexByName.get(node.name) ?? -1,
+                      )}
+                    </div>
+                  )}
+                  {genesAtNode(node.name).map(gene => (
+                    <div
+                      key={gene.heading}
+                      style={{ fontSize: '12px', marginTop: '4px' }}
+                    >
+                      <div>{gene.heading}</div>
+                      {gene.parts.map(part => (
+                        <div key={part} style={{ paddingLeft: '10px' }}>
+                          {part}
+                        </div>
+                      ))}
+                      {gene.note && (
+                        <div
+                          style={{
+                            paddingLeft: '10px',
+                            opacity: 0.8,
+                            whiteSpace: 'normal',
+                            maxWidth: '320px',
+                          }}
+                        >
+                          {gene.note}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             )
@@ -3300,6 +4010,7 @@ function GraphCanvasComponent({
             return (
               <div
                 ref={refs.setFloating}
+                data-figure-box
                 style={{
                   ...floatingStyles,
                   position: 'absolute',
@@ -3395,6 +4106,7 @@ function GraphCanvasComponent({
             placing it just above the cursor is always safe here. */}
         {hoveredGene && (
           <div
+            data-figure-box
             style={{
               position: 'fixed',
               left: hoveredGene.screenX,
@@ -3444,6 +4156,7 @@ function GraphCanvasComponent({
             than guessing which one the user meant to hover. */}
         {hoveredCopyNumberBin && copyNumberTracks && (
           <div
+            data-figure-box
             style={{
               position: 'fixed',
               left: hoveredCopyNumberBin.screenX,
@@ -3513,6 +4226,13 @@ function GraphCanvasComponent({
         getPathColor={getPathColor}
         isPathVisible={isPathVisible}
         onUseAsStartNode={onUseAsStartNode}
+        highlightedBubble={highlightedBubble}
+        onHighlightBubble={onHighlightBubble}
+        genes={geneList}
+        onSelectGene={onSelectGene}
+        onCloseGene={closeGene}
+        onGenePartsChange={onGenePartsChange}
+        onZoomToGenePick={genePick ? handleZoomToGenePick : undefined}
       />
     </div>
   )
