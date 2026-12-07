@@ -38,6 +38,7 @@ import {
 } from './utils/colorScales'
 import { RGFA_REFERENCE_COLOR, getRGFAMaxRank, rgfaRankGradient } from './utils/rgfaRank'
 import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
+import { followPath } from './utils/followPath'
 import { parseGFA } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
 import {
@@ -318,6 +319,8 @@ function App({ worker, onStopLayout }: AppProps) {
   // has been opened for the current graph, so switching keeps each view's
   // zoom, scroll and settings. A new graph unmounts it until it is opened.
   const [structureOpened, setStructureOpened] = useState(false)
+  // A path followed in the graph view (Paths tab), to see its direction.
+  const [followedPathName, setFollowedPathName] = useState<string | null>(null)
   // One color scale for position along a gene or the reference (Genes color
   // scheme, Structure view), remembered like dark mode.
   const [colorScale, setColorScale] = useState<ColorScaleName>(() => {
@@ -839,6 +842,7 @@ function App({ worker, onStopLayout }: AppProps) {
       // the new one is built, so the two are never held at once.
       setCurrentGraph(null)
       setStructureOpened(false)
+      setFollowedPathName(null)
       setCurrentGraphGfaText(null)
       setLayoutResult(null)
       setBubbleResult(null)
@@ -1619,6 +1623,21 @@ function App({ worker, onStopLayout }: AppProps) {
     setSelectedGene(null)
   }, [currentGraph, activeGeneTrack])
 
+  // Which way the followed path walks each node, relative to the same
+  // reference as the Structure view's.
+  const followedPath = useMemo(
+    () =>
+      currentGraph && followedPathName
+        ? followPath(
+            currentGraph,
+            followedPathName,
+            haplotypeReference,
+            layoutOptions.referencePathName,
+          )
+        : null,
+    [currentGraph, followedPathName, haplotypeReference, layoutOptions.referencePathName],
+  )
+
   // Genes are shown as soon as they are known: once per graph and gene set
   // (a new graph, the built-in genes arriving, a BED loaded), the Genes color
   // scheme is picked if any gene lies on the graph's reference. Choosing
@@ -2273,6 +2292,13 @@ function App({ worker, onStopLayout }: AppProps) {
                     !!appliedLayoutOptions?.linearLayout &&
                     !!appliedLayoutOptions?.referencePathName
                   }
+                  followedPathName={followedPathName}
+                  followNote={
+                    followedPath?.referencePath
+                      ? `relative to ${followedPath.referencePath}`
+                      : 'relative to each node\'s + strand (no reference)'
+                  }
+                  onFollowPath={setFollowedPathName}
                 />
               )}
           </div>
@@ -2609,6 +2635,7 @@ function App({ worker, onStopLayout }: AppProps) {
                     onHighlightBubble={handleHighlightBubble}
                     focusBubbleRequestId={focusBubbleRequestId}
                     highlightedRoute={pickedTraversal?.nodes ?? null}
+                    followedPath={followedPath}
                     onUseAsStartNode={setSubgraphStartNode}
                     infoPanelWidth={clampedInfoPanelWidth}
                     infoPanelMaxWidth={maxInfoPanelWidth}

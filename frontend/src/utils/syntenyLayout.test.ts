@@ -97,6 +97,13 @@ describe('findHaplotypes', () => {
     expect(matchRow(collapsed, second)).toBe(second.structure + 1)
     const expanded = syntenyRows(blocks, walkIndex, structures, new Set([second.structure]))
     expect(expanded[matchRow(expanded, second)]).toMatchObject({ kind: 'haplotype', haplotype: second.haplotype })
+    // Shown by the search: its own row under the collapsed structure, and
+    // nothing added for the structure's first haplotype.
+    const shown = syntenyRows(blocks, walkIndex, structures, new Set(), second)
+    expect(shown).toHaveLength(collapsed.length + 1)
+    expect(matchRow(shown, second)).toBe(second.structure + 2)
+    expect(shown[second.structure + 2]).toMatchObject({ kind: 'haplotype', haplotype: second.haplotype })
+    expect(syntenyRows(blocks, walkIndex, structures, new Set(), same[0]!)).toHaveLength(collapsed.length)
     // Path names count too; the reference is row 0.
     const ref = findHaplotypes(walkIndex, blocks.reference.haplotype, structures, 'ref#0#CHR1')
     expect(ref).toEqual([{ haplotype: blocks.reference.haplotype, structure: -1 }])

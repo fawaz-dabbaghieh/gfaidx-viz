@@ -156,6 +156,10 @@ Tick each item once it is done and verified.
       one's structure opens, its row is scrolled to the middle, banded and
       outlined; Enter / Shift+Enter or ↑ ↓ step through matches, Esc or ✕
       clears (`findHaplotypes`, `matchRow` in `utils/syntenyLayout.ts`)
+- [x] Find haplotype runs on Enter or a picked suggestion (typing only lists
+      names, ↑ ↓ to pick one), and shows only the found haplotype's row under
+      its collapsed structure instead of opening the whole structure
+      (`syntenyRows`' `shown`)
 - [x] Structure view: the info panel beside the canvas, as in the graph
       view: the genes on the reference (or click one in the gene track),
       the gene's details and exon/intron ticks; ticked parts get amber
@@ -182,7 +186,12 @@ Tick each item once it is done and verified.
 - [ ] F4 phase 4: link non-reference sequence shared between neighbouring
       rows (e.g. the AMY1 copy stored partly off CHM13 in 35 haplotypes)
 - [ ] Graph view: show a highlighted haplotype's direction better (e.g.
-      nodes walked in reverse in another shade), so inversions stand out
+      nodes walked in reverse in another shade), so inversions stand out.
+      Trial (to keep or drop): "Follow" on a path in the Paths tab fades
+      the nodes it doesn't walk, hatches those it walks against the
+      reference (as inverted blocks in the Structure view), chevrons its
+      way on nodes long enough on screen, and a hover line ("walks it
+      reversed relative to CHM13#0#chr1"). `utils/followPath.ts`
 - [x] F6: click a node: its nesting stack in the info panel, one box per
       bubble, innermost on top, each with an arrow down to the bubble it is
       nested in, the last marked "top level"

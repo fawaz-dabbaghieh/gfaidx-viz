@@ -124,6 +124,8 @@ const RIGHT_MARGIN = 12
 // Room left for a gene's name between genes in one lane, in px.
 const GENE_NAME_ROOM = 70
 const NO_GENE_PARTS: ReadonlySet<string> = new Set()
+// Haplotype names listed under the search box while typing.
+const MAX_SUGGESTIONS = 8
 
 export function SyntenyView({
   graph,
@@ -207,7 +209,12 @@ export function SyntenyView({
     )
   }, [blocks, walkIndex, sharedBp, order])
 
-  // Haplotypes found by name, and the one the search is on.
+  // Haplotypes found by name, and the one the search is on. Typing only lists
+  // suggestions; Enter or picking one runs the search.
+  const [searchText, setSearchText] = useState('')
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  // -1: none picked with the arrow keys, so Enter searches the typed text.
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const [search, setSearch] = useState('')
   const [matchIndex, setMatchIndex] = useState(0)
   const matches = useMemo(
@@ -216,25 +223,16 @@ export function SyntenyView({
   )
   const currentMatchIndex = Math.min(matchIndex, matches.length - 1)
   const currentMatch = matches[currentMatchIndex] ?? null
-  // The search opens the structure of the haplotype it is on, unless that is
-  // the structure's own row or the structure was closed again by a click.
-  const [searchCollapsed, setSearchCollapsed] = useState(false)
-  const searchExpanded =
-    currentMatch &&
-    currentMatch.structure >= 0 &&
-    !searchCollapsed &&
-    structures[currentMatch.structure]!.haplotypes[0] !== currentMatch.haplotype
-      ? currentMatch.structure
-      : -1
   // Set when the search moves, so the view scrolls to the haplotype's row.
   const scrollToMatch = useRef(false)
   const goToMatch = (index: number) => {
     setMatchIndex(index)
-    setSearchCollapsed(false)
     scrollToMatch.current = true
   }
   const findHaplotype = (text: string) => {
+    setSearchText(text)
     setSearch(text)
+    setSuggestionsOpen(false)
     goToMatch(0)
   }
   const stepMatch = (step: number) =>
@@ -249,6 +247,31 @@ export function SyntenyView({
         : [],
     [blocks, structures, walkIndex],
   )
+  // Names containing the typed text (the first few, and how many in all).
+  const suggestions = useMemo(() => {
+    const needle = searchText.trim().toLowerCase()
+    const names = needle ? haplotypeNames.filter(name => name.toLowerCase().includes(needle)) : []
+    return { names: names.slice(0, MAX_SUGGESTIONS), total: names.length }
+  }, [haplotypeNames, searchText])
+  const onSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const listed = suggestionsOpen ? suggestions.names.length : 0
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (listed === 0) return
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setActiveSuggestion(activeSuggestion < 0 && step < 0 ? listed - 1 : (activeSuggestion + step + listed) % listed)
+    } else if (event.key === 'Enter') {
+      const picked = listed > 0 ? suggestions.names[activeSuggestion] : undefined
+      if (picked !== undefined) findHaplotype(picked)
+      else if (searchText.trim() === search.trim() && matches.length > 0) {
+        setSuggestionsOpen(false)
+        stepMatch(event.shiftKey ? -1 : 1)
+      } else findHaplotype(searchText)
+    } else if (event.key === 'Escape') {
+      if (suggestionsOpen) setSuggestionsOpen(false)
+      else findHaplotype('')
+    }
+  }
 
   // Expanded structures, by their first haplotype (stable across orderings).
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
@@ -256,15 +279,14 @@ export function SyntenyView({
   const expandedIndices = useMemo(
     () =>
       new Set(
-        structures.flatMap((structure, s) =>
-          expanded.has(structure.haplotypes[0]!) || s === searchExpanded ? [s] : [],
-        ),
+        structures.flatMap((structure, s) => (expanded.has(structure.haplotypes[0]!) ? [s] : [])),
       ),
-    [structures, expanded, searchExpanded],
+    [structures, expanded],
   )
+  // The haplotype the search is on gets its own row under its structure.
   const rows = useMemo(
-    () => (blocks ? syntenyRows(blocks, walkIndex, structures, expandedIndices) : []),
-    [blocks, walkIndex, structures, expandedIndices],
+    () => (blocks ? syntenyRows(blocks, walkIndex, structures, expandedIndices, currentMatch) : []),
+    [blocks, walkIndex, structures, expandedIndices, currentMatch],
   )
   const labels = useMemo(
     () =>
@@ -560,16 +582,6 @@ export function SyntenyView({
     const structure = structures[row.structure]!
     if (structure.haplotypes.length < 2) return
     const first = structure.haplotypes[0]!
-    if (row.structure === searchExpanded) {
-      // Closing the structure the search opened.
-      setSearchCollapsed(true)
-      setExpanded(current => {
-        const next = new Set(current)
-        next.delete(first)
-        return next
-      })
-      return
-    }
     setExpanded(current => {
       const next = new Set(current)
       if (next.has(first)) next.delete(first)
@@ -651,23 +663,52 @@ export function SyntenyView({
         </button>
         <label>
           Find haplotype
-          <input
-            className="control-input synteny-search"
-            list={haplotypeListId}
-            value={search}
-            placeholder="e.g. HG00099#2"
-            disabled={!scene}
-            onChange={e => findHaplotype(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && matches.length > 0) stepMatch(e.shiftKey ? -1 : 1)
-              else if (e.key === 'Escape') findHaplotype('')
-            }}
-          />
-          <datalist id={haplotypeListId}>
-            {haplotypeNames.map(name => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
+          <div className="gene-search">
+            <input
+              className="control-input synteny-search"
+              autoComplete="off"
+              spellCheck={false}
+              role="combobox"
+              aria-expanded={suggestionsOpen && suggestions.total > 0}
+              aria-controls={haplotypeListId}
+              value={searchText}
+              placeholder="e.g. HG00099#2"
+              disabled={!scene}
+              onChange={e => {
+                setSearchText(e.target.value)
+                setSuggestionsOpen(true)
+                setActiveSuggestion(-1)
+              }}
+              onBlur={() => setSuggestionsOpen(false)}
+              onKeyDown={onSearchKey}
+            />
+            {suggestionsOpen && suggestions.total > 0 && (
+              <ul id={haplotypeListId} className="gene-search-suggestions" role="listbox">
+                {suggestions.names.map((name, index) => (
+                  <li
+                    key={name}
+                    role="option"
+                    aria-selected={index === activeSuggestion}
+                    className={index === activeSuggestion ? 'active' : undefined}
+                    // mousedown, not click: it fires before the input's blur
+                    // closes the list.
+                    onMouseDown={event => {
+                      event.preventDefault()
+                      findHaplotype(name)
+                    }}
+                    onMouseEnter={() => setActiveSuggestion(index)}
+                  >
+                    {name}
+                  </li>
+                ))}
+                {suggestions.total > suggestions.names.length && (
+                  <li className="gene-search-empty">
+                    {suggestions.total - suggestions.names.length} more; Enter finds all {suggestions.total}
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
         </label>
         {search.trim() && (
           <span className="synteny-search-result">

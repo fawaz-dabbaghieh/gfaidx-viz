@@ -95,12 +95,14 @@ function haplotypeRowGeometry(
 }
 
 // The reference, then the structures in order, each expanded one followed by
-// its other haplotypes.
+// its other haplotypes, and a collapsed one by the `shown` haplotype (the one
+// a search is on) if it is in it.
 export function syntenyRows(
   blocks: SyntenyBlocks,
   walkIndex: WalkIndex,
   structures: SyntenyStructure[],
   expanded: ReadonlySet<number>,
+  shown: HaplotypeMatch | null = null,
 ): SyntenyRow[] {
   const rows: SyntenyRow[] = [
     {
@@ -124,6 +126,8 @@ export function syntenyRows(
       for (const haplotype of rest) {
         rows.push(haplotypeRowGeometry(blocks, walkIndex, haplotype, 'haplotype', s, 1))
       }
+    } else if (shown?.structure === s && shown.haplotype !== first) {
+      rows.push(haplotypeRowGeometry(blocks, walkIndex, shown.haplotype, 'haplotype', s, 1))
     }
   })
   return rows

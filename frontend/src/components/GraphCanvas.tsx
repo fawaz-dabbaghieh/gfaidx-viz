@@ -65,6 +65,13 @@ import {
 import { type ColorScaleName, DEFAULT_COLOR_SCALE } from '../utils/colorScales'
 import { getSegmentIndex } from '../utils/segments'
 import {
+  type FollowedPath,
+  WALKS_AGAINST,
+  WALKS_MINUS,
+  WALKS_PLUS,
+  describeFollowedNode,
+} from '../utils/followPath'
+import {
   BUBBLE_HIGHLIGHT_COLORS,
   type BubbleNodeRole,
   type BubbleSet,
@@ -341,6 +348,9 @@ interface GraphCanvasProps {
   // Nodes of a traversal through the highlighted bubble, drawn apart from
   // the rest of its inside.
   highlightedRoute?: string[] | null
+  // A path followed in the Paths tab: the nodes it doesn't walk fade, those
+  // it walks against the reference are hatched, with chevrons its way.
+  followedPath?: FollowedPath | null
   onUseAsStartNode?: (nodeId: string) => void
   // Sized by App, which also fits the canvas into whatever width is left.
   infoPanelWidth?: number
@@ -390,6 +400,113 @@ function fadedRgb([r, g, b]: readonly number[], isDarkMode: boolean): string {
   const fade = (value: number) =>
     Math.round(value + (background - value) * GENE_PICK_FADE)
   return `rgb(${fade(r!)},${fade(g!)},${fade(b!)})`
+}
+
+// Calls mark(x, y, dx, dy) every `spacing` px along a line on screen, from
+// spacing / 2, with the line's unit direction there.
+function alongLine(
+  points: { x: number; y: number }[],
+  spacing: number,
+  mark: (x: number, y: number, dx: number, dy: number) => void,
+) {
+  let next = spacing / 2
+  let travelled = 0
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!
+    const b = points[i]!
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    if (length === 0) continue
+    const dx = (b.x - a.x) / length
+    const dy = (b.y - a.y) / length
+    for (; next <= travelled + length; next += spacing) {
+      mark(a.x + dx * (next - travelled), a.y + dy * (next - travelled), dx, dy)
+    }
+    travelled += length
+  }
+}
+
+// Diagonal stripes for nodes a followed path walks against the reference
+// (like inverted blocks in the Structure view), one tile per theme. As a
+// pattern they are anchored to the canvas, so they run on across nodes too
+// short on screen for stripes of their own.
+const hatchTiles: Partial<Record<'light' | 'dark', HTMLCanvasElement>> = {}
+function hatchPattern(
+  ctx: CanvasRenderingContext2D,
+  isDarkMode: boolean,
+): CanvasPattern | null {
+  const theme = isDarkMode ? 'dark' : 'light'
+  let tile = hatchTiles[theme]
+  if (!tile) {
+    tile = document.createElement('canvas')
+    tile.width = 6
+    tile.height = 6
+    const tileCtx = tile.getContext('2d')
+    if (!tileCtx) return null
+    // Dark on both themes: white stripes vanish on the pale colors.
+    tileCtx.strokeStyle = isDarkMode ? 'rgba(0,0,0,0.7)' : 'rgba(0,0,0,0.5)'
+    tileCtx.lineWidth = 2
+    tileCtx.beginPath()
+    for (const offset of [-6, 0, 6]) {
+      tileCtx.moveTo(offset, 6)
+      tileCtx.lineTo(offset + 6, 0)
+    }
+    tileCtx.stroke()
+    hatchTiles[theme] = tile
+  }
+  return ctx.createPattern(tile, 'repeat')
+}
+
+// A followed path's way through a node: hatched where it walks the node
+// against the reference, and chevrons pointing its way once the node is
+// long enough on screen.
+const FOLLOW_CHEVRON_SPACING = 14
+const FOLLOW_CHEVRON_MIN_LENGTH = 8
+function drawFollowMarks(
+  ctx: CanvasRenderingContext2D,
+  points: { x: number; y: number }[],
+  walks: number,
+  // The node is drawn from its - strand's start (its id ends in '-').
+  drawnReversed: boolean,
+  width: number,
+  hatch: CanvasPattern | null,
+  isDarkMode: boolean,
+) {
+  const half = width / 2
+  ctx.save()
+  if (walks & WALKS_AGAINST && hatch) {
+    // Round ends like the node's, so a node too short to see is still a
+    // hatched dot.
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = hatch
+    ctx.lineWidth = width
+    ctx.beginPath()
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+    ctx.stroke()
+  }
+  const plus = (walks & WALKS_PLUS) !== 0
+  let length = 0
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y)
+  }
+  if (plus !== ((walks & WALKS_MINUS) !== 0) && length >= FOLLOW_CHEVRON_MIN_LENGTH) {
+    const sign = plus !== drawnReversed ? 1 : -1
+    const arm = half + 1
+    ctx.strokeStyle = isDarkMode ? '#fff' : '#111'
+    ctx.lineWidth = 1.5
+    ctx.lineCap = 'butt'
+    ctx.lineJoin = 'miter'
+    ctx.beginPath()
+    // One in the middle of a node shorter than the spacing.
+    alongLine(points, Math.min(FOLLOW_CHEVRON_SPACING, length), (x, y, dx, dy) => {
+      const ax = dx * sign
+      const ay = dy * sign
+      ctx.moveTo(x - (ax + dy) * arm, y - (ay - dx) * arm)
+      ctx.lineTo(x, y)
+      ctx.lineTo(x - (ax - dy) * arm, y - (ay + dx) * arm)
+    })
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 // Strokes a polyline piece by piece, each piece with a gradient sampled from
@@ -507,6 +624,7 @@ function GraphCanvasComponent({
   onHighlightBubble,
   focusBubbleRequestId = 0,
   highlightedRoute = null,
+  followedPath = null,
   onUseAsStartNode,
   infoPanelWidth = SELECTION_INFO_PANEL_DEFAULT_WIDTH,
   infoPanelMaxWidth = infoPanelWidth,
@@ -1963,6 +2081,11 @@ function GraphCanvasComponent({
       genePick?.nodes.has(indexByName.get(name) ?? -1) ?? false
     const isPickedNode = (nodeId: string) =>
       isPickedName(stripNodeOrientation(nodeId))
+    // Following a path, so do only edges between nodes it walks.
+    const isFollowedName = (name: string) =>
+      (followedPath?.walks[indexByName.get(name) ?? -1] ?? 0) !== 0
+    const isFollowedNode = (nodeId: string) =>
+      isFollowedName(stripNodeOrientation(nodeId))
 
     // Draw single-mode base edges and then directional path overlays on top of
     // the same canonical geometry.
@@ -1991,7 +2114,8 @@ function GraphCanvasComponent({
       const numPaths = visiblePathTraversals.length
       const { from, to } = displayEdge.representativeEdge
       ctx.globalAlpha =
-        genePick && !(isPickedNode(from) && isPickedNode(to))
+        (genePick && !(isPickedNode(from) && isPickedNode(to))) ||
+        (followedPath && !(isFollowedNode(from) && isFollowedNode(to)))
           ? GENE_PICK_ALPHA
           : 1
 
@@ -2158,6 +2282,7 @@ function GraphCanvasComponent({
     }
 
     // Draw one visible node per contig rather than one node per orientation.
+    const hatch = followedPath ? hatchPattern(ctx, isDarkMode) : null
     const drawNode = (displayNode: (typeof displayGraph.nodes)[number]) => {
       const { representativeId, node, segments } = displayNode
       if (segments.length === 0) return
@@ -2192,7 +2317,9 @@ function GraphCanvasComponent({
       // Gene-wise drawing samples the node's reference bases along its
       // line; a '-' node is drawn along its reverse strand.
       const segmentIndex =
-        geneDrawMap || genePick ? indexByName.get(node.name) : undefined
+        geneDrawMap || genePick || followedPath
+          ? indexByName.get(node.name)
+          : undefined
       const forward = (fraction: number) =>
         node.id.endsWith('-') ? 1 - fraction : fraction
       // With a gene's parts picked, the rest fades: nodes they don't touch,
@@ -2201,7 +2328,14 @@ function GraphCanvasComponent({
         genePick && segmentIndex !== undefined && genePick.nodes.has(segmentIndex)
           ? segmentIndex
           : null
-      const faded = genePick !== null && pickedNode === null
+      // Following a path, the nodes it doesn't walk fade too.
+      const followed =
+        followedPath && segmentIndex !== undefined
+          ? followedPath.walks[segmentIndex]!
+          : 0
+      const faded =
+        (genePick !== null && pickedNode === null) ||
+        (followedPath !== null && followed === 0)
 
       ctx.globalAlpha = faded ? GENE_PICK_ALPHA : 1
       tracePath()
@@ -2244,7 +2378,7 @@ function GraphCanvasComponent({
             )
           : color
       const styleAt = (fraction: number) =>
-        genePick
+        genePick || faded
           ? fadedRgb(rgbAt(fraction), isDarkMode)
           : `rgb(${rgbAt(fraction).join(',')})`
       if (geneColored) {
@@ -2261,6 +2395,17 @@ function GraphCanvasComponent({
           const alpha = genePick!.covers(pickedNode, forward(fraction)) ? 1 : 0
           return `rgba(${r},${g},${b},${alpha})`
         })
+      }
+      if (followed) {
+        drawFollowMarks(
+          ctx,
+          points,
+          followed,
+          node.id.endsWith('-'),
+          ctx.lineWidth,
+          hatch,
+          isDarkMode,
+        )
       }
       ctx.globalAlpha = faded ? GENE_PICK_ALPHA : 1
 
@@ -2288,14 +2433,15 @@ function GraphCanvasComponent({
         ctx.fillText(csvLabel ?? node.name, midPoint.x, midPoint.y - 5)
       }
     }
-    // A picked gene's nodes go last, so faded neighbours don't cover their
-    // ends.
+    // A picked gene's nodes and a followed path's go last, so faded
+    // neighbours don't cover their ends.
+    const inFront = (name: string) => isPickedName(name) || isFollowedName(name)
     displayGraph.nodes.forEach(displayNode => {
-      if (!isPickedName(displayNode.node.name)) drawNode(displayNode)
+      if (!inFront(displayNode.node.name)) drawNode(displayNode)
     })
-    if (genePick) {
+    if (genePick || followedPath) {
       displayGraph.nodes.forEach(displayNode => {
-        if (isPickedName(displayNode.node.name)) drawNode(displayNode)
+        if (inFront(displayNode.node.name)) drawNode(displayNode)
       })
     }
     ctx.globalAlpha = 1
@@ -2795,6 +2941,7 @@ function GraphCanvasComponent({
     getNodeColor,
     geneDrawMap,
     genePick,
+    followedPath,
     csvColorOverrides,
     nodeColorOverrides,
     displayGraph,
@@ -3789,6 +3936,14 @@ function GraphCanvasComponent({
                     {node.length.toLocaleString()} bp • {node.depth.toFixed(2)}×
                     depth
                   </div>
+                  {followedPath && (
+                    <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                      {describeFollowedNode(
+                        followedPath,
+                        getSegmentIndex(graph).indexByName.get(node.name) ?? -1,
+                      )}
+                    </div>
+                  )}
                   {genesAtNode(node.name).map(gene => (
                     <div
                       key={gene.heading}
