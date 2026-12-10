@@ -85,6 +85,11 @@ interface SyntenyViewProps {
   infoPanelWidth?: number
   infoPanelMaxWidth?: number
   onInfoPanelWidthChange?: (width: number) => void
+  // False when the graph view's info panel, next to this view, serves both.
+  showInfoPanel?: boolean
+  // Bumped when the gene or its parts are picked (here or in the graph
+  // view), to zoom to them.
+  geneZoomRequestId?: number
   // For the app's Export button and shortcut.
   figureRef?: Ref<FigureHandle>
 }
@@ -145,6 +150,8 @@ export function SyntenyView({
   infoPanelWidth = SELECTION_INFO_PANEL_DEFAULT_WIDTH,
   infoPanelMaxWidth = infoPanelWidth,
   onInfoPanelWidthChange,
+  showInfoPanel = true,
+  geneZoomRequestId = 0,
   figureRef,
 }: SyntenyViewProps) {
   const walkIndex = useMemo(() => getWalkIndex(graph), [graph])
@@ -159,7 +166,7 @@ export function SyntenyView({
     maxAnchorDistance: String(DEFAULT_SYNTENY_SETTINGS.maxAnchorDistance / 1000),
   })
   const [order, setOrder] = useState<StructureOrder>('similar')
-  const [showMethod, setShowMethod] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [result, setResult] = useState<{ key: string; blocks: SyntenyBlocks } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
@@ -309,6 +316,16 @@ export function SyntenyView({
     const [min, max] = rowsExtent(rows)
     setView({ xStart: min, bpPerPx: Math.max(1e-3, (max - min) / dataWidth) })
   }, [rows, dataWidth])
+  // Resizing the view (e.g. switching between Both and Structure) keeps the
+  // same stretch in view. Before the fit below, which wins when both happen.
+  const lastDataWidth = useRef(dataWidth)
+  useEffect(() => {
+    const previous = lastDataWidth.current
+    lastDataWidth.current = dataWidth
+    if (previous !== dataWidth) {
+      setView(current => ({ ...current, bpPerPx: (current.bpPerPx * previous) / dataWidth }))
+    }
+  }, [dataWidth])
   const fittedFor = useRef<SyntenyBlocks | null>(null)
   useEffect(() => {
     if (blocks && fittedFor.current !== blocks && rows.length > 0) {
@@ -381,6 +398,12 @@ export function SyntenyView({
     const margin = (end - start) * 0.1 + 100
     setView({ xStart: start - margin, bpPerPx: Math.max(1e-3, (end - start + 2 * margin) / dataWidth) })
   }, [picked, dataWidth])
+  const handledGeneZoomRef = useRef(geneZoomRequestId)
+  useEffect(() => {
+    if (handledGeneZoomRef.current === geneZoomRequestId) return
+    handledGeneZoomRef.current = geneZoomRequestId
+    zoomToPicked()
+  }, [geneZoomRequestId, zoomToPicked])
   const closeGene = useCallback(() => onSelectGene?.(null), [onSelectGene])
 
   const found = useMemo(
@@ -625,42 +648,7 @@ export function SyntenyView({
 
   return (
     <div className="synteny-view">
-      <div className="synteny-controls">
-        <label>
-          Order
-          <HelpIcon wide text={ORDER_HELP} />
-          <select value={order} onChange={e => setOrder(e.target.value as StructureOrder)}>
-            <option value="similar">Similar structures together</option>
-            <option value="shared">Most shared with the reference first</option>
-          </select>
-        </label>
-        <label>
-          Min. block (kb)
-          <HelpIcon wide text={MIN_BLOCK_HELP} />
-          <input
-            className="control-input synteny-number"
-            inputMode="decimal"
-            value={settingsText.minBlockSize}
-            onChange={e => setSettingsText({ ...settingsText, minBlockSize: e.target.value })}
-            onBlur={commitSettings}
-            onKeyDown={e => e.key === 'Enter' && commitSettings()}
-          />
-        </label>
-        <label>
-          Max. gap (kb)
-          <HelpIcon wide text={MAX_GAP_HELP} />
-          <input
-            className="control-input synteny-number"
-            inputMode="decimal"
-            value={settingsText.maxAnchorDistance}
-            onChange={e => setSettingsText({ ...settingsText, maxAnchorDistance: e.target.value })}
-            onBlur={commitSettings}
-            onKeyDown={e => e.key === 'Enter' && commitSettings()}
-          />
-        </label>
-        <button type="button" className="synteny-fit" onClick={fit} disabled={!scene}>
-          Fit
-        </button>
+      <div className="view-toolbar synteny-controls">
         <label>
           Find haplotype
           <div className="gene-search">
@@ -728,55 +716,23 @@ export function SyntenyView({
             </button>
           </span>
         )}
-        <span className="synteny-status">
-          {startedAt !== null
-            ? `Finding synteny blocks (${formatElapsedSeconds(elapsedMs)})`
-            : error
-              ? `Couldn't find synteny blocks: ${error}`
-              : blocks
-                ? `${haplotypeCount.toLocaleString()} haplotypes in ${structures.length.toLocaleString()} structures`
-                : ''}
+        <span className="view-toolbar-end">
+          <button type="button" className="synteny-fit" onClick={fit} disabled={!scene}>
+            Fit
+          </button>
+          <SyntenyHelp
+            genesNote={
+              !genesShown && genes.length > 0 ? `Genes are annotated on ${genesReferencePath} only.` : null
+            }
+            cutOffGenes={cutOffGenes}
+          />
         </span>
       </div>
-      <div className="synteny-legend">
-        <span>Reference position</span>
-        <span className="synteny-legend-gradient" style={{ background: colorScaleGradient(colorScale, isDarkMode) }} />
-        {blocks && (
-          <span>
-            {formatPosition(blocks.referenceStart)} – {formatPosition(blocks.referenceStart + blocks.referenceLength)}
-          </span>
-        )}
-        <span className="synteny-legend-note">
-          Above the line: same orientation as the reference · below, hatched: inverted · grey line: sequence in no
-          block · // : break between walks (hover for its size)
-        </span>
-        {!genesShown && genes.length > 0 && (
-          <span className="synteny-legend-note">Genes are annotated on {genesReferencePath} only.</span>
-        )}
-        {cutOffGenes.length > 0 && (
-          <span className="synteny-legend-note">
-            Cut off by the graph's edge, so only part is drawn: {cutOffGenes.join('; ')}.
-          </span>
-        )}
-      </div>
-      <div className="control-hint synteny-hint">
-        Ctrl/⌘ + scroll to zoom, drag to pan, double-click to fit. Click a structure to list its haplotypes. Blocks
-        from halSynteny (Krasheninnikova et al. 2020).{' '}
-        <button
-          type="button"
-          className="synteny-method-toggle"
-          aria-expanded={showMethod}
-          onClick={() => setShowMethod(!showMethod)}
-        >
-          {showMethod ? 'Hide how the blocks are found' : 'How are the blocks found?'}
-        </button>
-      </div>
-      {showMethod && <SyntenyMethod />}
       <div className="graph-canvas-with-info">
         <div
           ref={scrollRef}
           className="synteny-scroll"
-          style={{ height, width }}
+          style={{ height: maxHeight, width }}
           onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
         >
           <canvas
@@ -809,7 +765,7 @@ export function SyntenyView({
           />
           <div style={{ height: Math.max(0, contentHeight - height) }} />
           {startedAt !== null && !blocks && (
-            <div className="loading synteny-loading" style={{ height }}>
+            <div className="loading synteny-loading" style={{ height: maxHeight }}>
               <div className="spinner"></div>
               <p>Finding synteny blocks... ({formatElapsedSeconds(elapsedMs)})</p>
             </div>
@@ -831,19 +787,83 @@ export function SyntenyView({
             </div>
           )}
         </div>
-        <SelectionInfoPanel
-          selection={selectedGeneInfo}
-          width={infoPanelWidth}
-          maxWidth={infoPanelMaxWidth}
-          onWidthChange={onInfoPanelWidthChange}
-          height={maxHeight}
-          emptyHint="Click a gene above the reference to see its exons and introns here."
-          genes={geneList}
-          onSelectGene={onSelectGene}
-          onCloseGene={closeGene}
-          onGenePartsChange={onGenePartsChange}
-          onZoomToGenePick={picked ? zoomToPicked : undefined}
-        />
+        {showInfoPanel && (
+          <SelectionInfoPanel
+            selection={selectedGeneInfo}
+            width={infoPanelWidth}
+            maxWidth={infoPanelMaxWidth}
+            onWidthChange={onInfoPanelWidthChange}
+            height={maxHeight}
+            emptyHint="Click a gene above the reference to see its exons and introns here."
+            genes={geneList}
+            onSelectGene={onSelectGene}
+            onCloseGene={closeGene}
+            onGenePartsChange={onGenePartsChange}
+          />
+        )}
+      </div>
+      <div className="layout-bar">
+        <div className="layout-bar-row">
+          <button
+            type="button"
+            className="disclosure-toggle"
+            aria-expanded={optionsOpen}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            Structure options
+          </button>
+          <span className="synteny-legend">
+            Reference position
+            <span className="synteny-legend-gradient" style={{ background: colorScaleGradient(colorScale, isDarkMode) }} />
+            {blocks &&
+              `${formatPosition(blocks.referenceStart)} – ${formatPosition(blocks.referenceStart + blocks.referenceLength)}`}
+          </span>
+          <span className="synteny-status">
+            {startedAt !== null
+              ? `Finding synteny blocks (${formatElapsedSeconds(elapsedMs)})`
+              : error
+                ? `Couldn't find synteny blocks: ${error}`
+                : blocks
+                  ? `${haplotypeCount.toLocaleString()} haplotypes in ${structures.length.toLocaleString()} structures`
+                  : ''}
+          </span>
+        </div>
+        {optionsOpen && (
+          <div className="synteny-options">
+            <label>
+              Order
+              <HelpIcon wide text={ORDER_HELP} />
+              <select value={order} onChange={e => setOrder(e.target.value as StructureOrder)}>
+                <option value="similar">Similar structures together</option>
+                <option value="shared">Most shared with the reference first</option>
+              </select>
+            </label>
+            <label>
+              Min. block (kb)
+              <HelpIcon wide text={MIN_BLOCK_HELP} />
+              <input
+                className="control-input synteny-number"
+                inputMode="decimal"
+                value={settingsText.minBlockSize}
+                onChange={e => setSettingsText({ ...settingsText, minBlockSize: e.target.value })}
+                onBlur={commitSettings}
+                onKeyDown={e => e.key === 'Enter' && commitSettings()}
+              />
+            </label>
+            <label>
+              Max. gap (kb)
+              <HelpIcon wide text={MAX_GAP_HELP} />
+              <input
+                className="control-input synteny-number"
+                inputMode="decimal"
+                value={settingsText.maxAnchorDistance}
+                onChange={e => setSettingsText({ ...settingsText, maxAnchorDistance: e.target.value })}
+                onBlur={commitSettings}
+                onKeyDown={e => e.key === 'Enter' && commitSettings()}
+              />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -877,10 +897,74 @@ const MAX_GAP_HELP =
   "It also sets how closely haplotypes must match to share a structure: their blocks' positions and their " +
   'own sequence are compared rounded to this.'
 
-// How the Structure view's blocks are found, opened from the hint line.
+// The Help button's box: how to read the view, notes on its genes, and how
+// the blocks are found, with halSynteny's citation.
+function SyntenyHelp({ genesNote, cutOffGenes }: { genesNote: string | null; cutOffGenes: string[] }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  // Closes on a click outside it or Escape.
+  useEffect(() => {
+    if (!open) return
+    const onMouseDown = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div className="synteny-help" ref={ref}>
+      <button
+        type="button"
+        className="synteny-help-button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title="How to read this view"
+      >
+        ⓘ Help
+      </button>
+      {open && (
+        <div className="synteny-method" role="dialog" aria-label="About the Structure view">
+          <h4>Reading the view</h4>
+          <ul>
+            <li>
+              Each row is a structure: haplotypes whose blocks match. ×86 means 86 haplotypes share it; click a row
+              to list them.
+            </li>
+            <li>
+              Blocks are colored by the reference position they follow. Above the line: same orientation as the
+              reference; below, hatched: inverted.
+            </li>
+            <li>Grey line: sequence in no block. //: a break between two walks of a haplotype (hover for its size).</li>
+            <li>Click a gene to highlight it here and in the graph.</li>
+            <li>Ctrl/⌘ + scroll to zoom, drag to pan, double-click to fit.</li>
+          </ul>
+          {(genesNote || cutOffGenes.length > 0) && (
+            <p>
+              {genesNote}
+              {genesNote && cutOffGenes.length > 0 && ' '}
+              {cutOffGenes.length > 0 &&
+                `Cut off by the graph's edge, so only part is drawn: ${cutOffGenes.join('; ')}.`}
+            </p>
+          )}
+          <SyntenyMethod />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// How the Structure view's blocks are found.
 function SyntenyMethod() {
   return (
-    <div className="synteny-method">
+    <>
       <h4>How the blocks are found</h4>
       <ol>
         <li>
@@ -913,7 +997,7 @@ function SyntenyMethod() {
           doi:10.1093/gigascience/giaa047
         </a>
       </p>
-    </div>
+    </>
   )
 }
 

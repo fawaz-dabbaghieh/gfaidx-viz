@@ -1,37 +1,14 @@
-import { useMemo } from 'react'
-import type { ColorScheme, LayoutOptions, GraphPath } from '../types'
+import type { ColorScheme } from '../types'
 import { HAPLOTYPE_SHARING_GRADIENT } from '../utils/haplotypeSharingColor'
 import { type ColorScaleName, COLOR_SCALES } from '../utils/colorScales'
 import { geneGradient } from '../utils/geneNodes'
 import { RGFA_REFERENCE_COLOR, rgfaRankGradient } from '../utils/rgfaRank'
 import { HelpIcon } from './HelpIcon'
-import { SearchSelect } from './SearchSelect'
-
-// A Reference Path choice: a path, or '' for node-ID order.
-interface ReferenceOption {
-  name: string
-  label: string
-  // A path that repeats a segment can't be laid out as a straight line.
-  disabled: boolean
-}
-
-// Module-level so SearchSelect's per-item search text is computed once.
-const referenceOptionLabel = (option: ReferenceOption) => option.label
-const referenceOptionDisabled = (option: ReferenceOption) => option.disabled
 
 interface DisplayControlsProps {
-  options: LayoutOptions
-  onChange: (options: LayoutOptions) => void
   isComputing: boolean
   zoom: number
   onZoomChange: (zoom: number) => void
-  hasPathsInGraph: boolean
-  // False when node IDs aren't all integers: the layout engine can't order
-  // those, so Linear Layout then needs a reference path.
-  canOrderByNodeId: boolean
-  paths: GraphPath[]
-  // Paths that pass a segment twice, which can't be the reference path.
-  repeatedPathNames: Set<string>
   colorScheme: ColorScheme
   onColorSchemeChange: (scheme: ColorScheme) => void
   // The color scale for position along a gene or the reference.
@@ -63,17 +40,11 @@ interface DisplayControlsProps {
   onShowGeneTrackChange: (show: boolean) => void
 }
 
-// The everyday display choices (the "Display" tab). Linear Layout and the
-// reference path need a Redraw; the rest apply to the current drawing
-// immediately. Fine-tuning sliders live in AdvancedControls.
+// The everyday display choices (the "Display" tab), which apply to the
+// current drawing. Force-directed or Linear is chosen under the graph
+// (LayoutBar), and fine-tuning sliders live in AdvancedControls.
 export function DisplayControls({
-  options,
-  onChange,
   isComputing,
-  hasPathsInGraph,
-  canOrderByNodeId,
-  paths,
-  repeatedPathNames,
   colorScheme,
   onColorSchemeChange,
   colorScale,
@@ -92,24 +63,6 @@ export function DisplayControls({
 }: DisplayControlsProps) {
   // The zoom slider is temporarily hidden (broken sync with canvas wheel-zoom);
   // `zoom`/`onZoomChange` stay in the prop contract for when it's re-enabled.
-  // A pangenome graph can have hundreds of haplotype paths, so the list can
-  // be searched as well as scrolled.
-  const referenceOptions = useMemo((): ReferenceOption[] => {
-    const pathOptions = paths.map(path => {
-      const disabled = repeatedPathNames.has(path.name)
-      return {
-        name: path.name,
-        label: disabled
-          ? `${path.name} (repeated segments - unavailable)`
-          : path.name,
-        disabled,
-      }
-    })
-    return canOrderByNodeId
-      ? [{ name: '', label: 'Node ID order', disabled: false }, ...pathOptions]
-      : pathOptions
-  }, [canOrderByNodeId, paths, repeatedPathNames])
-  const linearLayoutUnavailable = !canOrderByNodeId && !hasPathsInGraph
 
   return (
     <div className="settings-tab-content">
@@ -289,101 +242,11 @@ export function DisplayControls({
             {hasGeneTrack && geneTrackSource
               ? `Genes from ${geneTrackSource}. `
               : 'Genes are added automatically when a GRCh38 or CHM13 ' +
-                'path is drawn with Linear Layout. '}
+                'path is drawn with Linear. '}
             Load your own BED in the Styling tab to replace them.
           </div>
         </div>
 
-        <div className="control-group">
-          <label>
-            <input
-              type="checkbox"
-              checked={options.linearLayout}
-              onChange={e =>
-                onChange({ ...options, linearLayout: e.target.checked })
-              }
-              disabled={isComputing || linearLayoutUnavailable}
-            />{' '}
-            Linear Layout{linearLayoutUnavailable && ' (needs a path)'}
-          </label>
-          <div className="control-hint">
-            {linearLayoutUnavailable
-              ? "Node IDs aren't numeric, so nodes can't be ordered by ID, " +
-                'and this graph has no path to straighten instead.'
-              : canOrderByNodeId
-                ? 'Use node-ID ordering, or straighten a selected reference ' +
-                  'path after force-directed layout.'
-                : 'Straighten a selected reference path after ' +
-                  'force-directed layout.'}{' '}
-            Applies on the next Redraw.
-          </div>
-        </div>
-
-        {options.linearLayout && hasPathsInGraph && (
-          <div className="control-group">
-            <label htmlFor="reference-path-select">
-              <strong>Reference Path:</strong>
-            </label>
-            <SearchSelect
-              id="reference-path-select"
-              items={referenceOptions}
-              selectedIndex={referenceOptions.findIndex(
-                option => option.name === options.referencePathName,
-              )}
-              getLabel={referenceOptionLabel}
-              isDisabled={referenceOptionDisabled}
-              onSelect={index =>
-                onChange({
-                  ...options,
-                  referencePathName: referenceOptions[index]!.name,
-                })
-              }
-              placeholder="Choose a reference path..."
-              disabled={isComputing}
-            />
-            <div className="control-hint">
-              Keep the selected path horizontal in traversal order.
-              {!canOrderByNodeId &&
-                " Node IDs aren't numeric, so a path is required."}
-            </div>
-            {repeatedPathNames.size > 0 && (
-              <div className="control-error">
-                {repeatedPathNames.size} path
-                {repeatedPathNames.size === 1 ? '' : 's'} cannot be
-                used as a reference because they repeat a segment.
-              </div>
-            )}
-          </div>
-        )}
-
-        {options.linearLayout && options.referencePathName && (
-          <div className="control-group">
-            <label>
-              <strong>Path Straightening Rounds:</strong>
-              <span className="control-value">
-                {options.referencePathRelaxRounds}
-              </span>
-            </label>
-            <input
-              type="range"
-              min="1"
-              max="8"
-              value={options.referencePathRelaxRounds}
-              onChange={e =>
-                onChange({
-                  ...options,
-                  referencePathRelaxRounds: parseInt(e.target.value),
-                })
-              }
-              disabled={isComputing}
-            />
-            <div className="control-hint">
-              How many times the layout re-settles around the straightened
-              reference path. Higher = straighter neighborhood, slower
-              computation.
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )

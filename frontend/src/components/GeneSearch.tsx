@@ -5,25 +5,29 @@ import {
   type GeneAssembly,
   type GeneLocation,
 } from '../utils/builtInGenes'
+import { isRegionLike } from '../utils/regionText'
 
 interface GeneSearchProps {
   id: string
+  // null when the graph has no GRCh38/CHM13 track: no suggestions then.
   assembly: GeneAssembly | null
   query: string
+  placeholder: string
   disabled: boolean
   onQueryChange: (query: string) => void
-  onPick: (gene: GeneLocation) => void
 }
 
-// A gene-name box with suggestions from the built-in GRCh38/CHM13 gene list.
-// The list (~250 KB) is only fetched once the box is first used.
+// The start page's search box: a gene name, with suggestions from the
+// built-in GRCh38/CHM13 gene list, or a region, which gets none. The list
+// (~250 KB) is only fetched once the box is first used. Enter submits the
+// form unless a suggestion is highlighted, which it fills in instead.
 export function GeneSearch({
   id,
   assembly,
   query,
+  placeholder,
   disabled,
   onQueryChange,
-  onPick,
 }: GeneSearchProps) {
   const [geneIndex, setGeneIndex] = useState<{
     assembly: GeneAssembly
@@ -32,14 +36,16 @@ export function GeneSearch({
   const [isLoadingIndex, setIsLoadingIndex] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
-  const [activeSuggestion, setActiveSuggestion] = useState(0)
+  // -1 until the arrow keys pick one.
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const isGeneQuery = assembly !== null && !isRegionLike(query)
 
   const suggestions = useMemo(
     () =>
-      geneIndex && geneIndex.assembly === assembly
+      isGeneQuery && geneIndex && geneIndex.assembly === assembly
         ? searchGenes(geneIndex.genes, query)
         : [],
-    [assembly, geneIndex, query],
+    [assembly, geneIndex, isGeneQuery, query],
   )
 
   const ensureGeneIndex = () => {
@@ -56,10 +62,11 @@ export function GeneSearch({
 
   const pick = (gene: GeneLocation) => {
     setSuggestionsOpen(false)
-    onPick(gene)
+    setActiveSuggestion(-1)
+    onQueryChange(gene.symbol)
   }
 
-  const showSuggestions = suggestionsOpen && query.trim() !== ''
+  const showSuggestions = suggestionsOpen && isGeneQuery && query.trim() !== ''
 
   return (
     <div className="gene-search">
@@ -73,8 +80,8 @@ export function GeneSearch({
         aria-expanded={showSuggestions}
         aria-controls={`${id}-suggestions`}
         value={query}
-        placeholder={assembly ? `${assembly} gene, e.g. RHD` : 'No GRCh38/CHM13 track'}
-        disabled={disabled || !assembly}
+        placeholder={placeholder}
+        disabled={disabled}
         onFocus={() => {
           ensureGeneIndex()
           setSuggestionsOpen(true)
@@ -82,24 +89,27 @@ export function GeneSearch({
         onBlur={() => setSuggestionsOpen(false)}
         onChange={event => {
           onQueryChange(event.currentTarget.value)
-          setActiveSuggestion(0)
+          setActiveSuggestion(-1)
           setSuggestionsOpen(true)
           ensureGeneIndex()
         }}
         onKeyDown={event => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault()
-            if (suggestions.length === 0) return
+            if (!showSuggestions || suggestions.length === 0) return
             const step = event.key === 'ArrowDown' ? 1 : -1
             setActiveSuggestion(
               (activeSuggestion + step + suggestions.length) %
                 suggestions.length,
             )
           } else if (event.key === 'Enter') {
-            // Inside the query form: Enter picks a gene, it doesn't submit.
-            event.preventDefault()
-            const gene = suggestions[activeSuggestion] ?? suggestions[0]
-            if (gene) pick(gene)
+            const gene = showSuggestions ? suggestions[activeSuggestion] : undefined
+            if (gene) {
+              event.preventDefault()
+              pick(gene)
+            } else {
+              setSuggestionsOpen(false)
+            }
           } else if (event.key === 'Escape') {
             setSuggestionsOpen(false)
           }

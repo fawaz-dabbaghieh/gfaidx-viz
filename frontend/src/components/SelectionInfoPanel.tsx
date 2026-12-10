@@ -73,8 +73,6 @@ interface SelectionInfoPanelProps {
   // Closes the gene, back to the node it was opened from or the list.
   onCloseGene?: () => void
   onGenePartsChange?: (parts: ReadonlySet<string>) => void
-  // Undefined when nothing of the gene is outlined.
-  onZoomToGenePick?: () => void
 }
 
 // One row per path; the "(N×)" suffix only appears for paths that cross the
@@ -117,7 +115,6 @@ export function SelectionInfoPanel({
   onSelectGene,
   onCloseGene,
   onGenePartsChange,
-  onZoomToGenePick,
 }: SelectionInfoPanelProps) {
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
   // Kept here so it survives opening a gene and coming back.
@@ -284,7 +281,6 @@ export function SelectionInfoPanel({
             selection={selection}
             onClose={onCloseGene}
             onPartsChange={onGenePartsChange}
-            onZoom={onZoomToGenePick}
           />
         )}
 
@@ -508,12 +504,10 @@ function GeneDetails({
   selection,
   onClose,
   onPartsChange,
-  onZoom,
 }: {
   selection: Extract<SelectionInfo, { kind: 'gene' }>
   onClose?: () => void
   onPartsChange?: (parts: ReadonlySet<string>) => void
-  onZoom?: () => void
 }) {
   const {
     gene,
@@ -601,7 +595,6 @@ function GeneDetails({
           parts={parts}
           selected={selectedParts}
           onChange={onPartsChange}
-          onZoom={onZoom}
         />
       )}
     </>
@@ -609,17 +602,15 @@ function GeneDetails({
 }
 
 // Ticks for the whole gene or any of its exons and introns; the ticked ones
-// are outlined in the graph over exactly their bases.
+// are outlined in both views over exactly their bases, and zoomed to (App).
 function GenePartPicker({
   parts,
   selected,
   onChange,
-  onZoom,
 }: {
   parts: (GeneStructurePart & { inGraph: boolean })[]
   selected: ReadonlySet<string>
   onChange: (parts: ReadonlySet<string>) => void
-  onZoom?: () => void
 }) {
   // The whole gene and single parts are alternatives.
   const toggle = (key: string) => {
@@ -642,7 +633,7 @@ function GenePartPicker({
 
   return (
     <div className="selection-info-section">
-      <h5>Highlight in the graph</h5>
+      <h5>Highlight</h5>
       <label className="gene-part-row">
         <input
           type="checkbox"
@@ -688,14 +679,6 @@ function GenePartPicker({
           </div>
         </>
       )}
-      <button
-        type="button"
-        className="gene-part-zoom"
-        onClick={onZoom}
-        disabled={!onZoom}
-      >
-        Zoom to highlighted
-      </button>
     </div>
   )
 }

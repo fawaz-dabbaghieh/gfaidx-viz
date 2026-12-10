@@ -12,8 +12,8 @@ interface AdvancedControlsProps {
   onLabelLengthThresholdChange: (threshold: number) => void
 }
 
-// Fine-tuning sliders (the "Advanced" tab). The layout ones need a Redraw;
-// thickness and label settings apply to the current drawing immediately.
+// Fine-tuning sliders (the "Advanced" tab). The layout ones redraw the graph
+// (see App); thickness and label settings apply to the current drawing.
 export function AdvancedControls({
   options,
   onChange,
@@ -41,11 +41,9 @@ export function AdvancedControls({
             onChange={e =>
               onChange({ ...options, quality: parseInt(e.target.value) })
             }
-            disabled={isComputing}
           />
           <div className="control-hint">
-            Higher = better layout, slower computation. Applies on the next
-            Redraw.
+            Higher = better layout, slower computation.
           </div>
         </div>
 
@@ -68,11 +66,9 @@ export function AdvancedControls({
                 edgeLength: parseFloat(e.target.value),
               })
             }
-            disabled={isComputing}
           />
           <div className="control-hint">
             Distance between connected contigs (scales with node length).
-            Applies on the next Redraw.
           </div>
         </div>
 
@@ -95,10 +91,9 @@ export function AdvancedControls({
                 componentSeparation: parseFloat(e.target.value),
               })
             }
-            disabled={isComputing}
           />
           <div className="control-hint">
-            Space between disconnected components. Applies on the next Redraw.
+            Space between disconnected components.
           </div>
         </div>
 
@@ -121,11 +116,9 @@ export function AdvancedControls({
                 nodeLengthPerMegabase: parseFloat(e.target.value),
               })
             }
-            disabled={isComputing}
           />
           <div className="control-hint">
-            Controls visual scale based on sequence length. Applies on the
-            next Redraw.
+            Controls visual scale based on sequence length.
           </div>
         </div>
 

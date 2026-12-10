@@ -15,3 +15,47 @@ export const EXAMPLE_GENE: GeneLocation = {
   strand: '+',
 }
 export const EXAMPLE_FLANK_BP = 50000
+
+// The examples listed on the start page, on EXAMPLE_GRAPH_ID in CHM13
+// coordinates unless they say otherwise. The regions are the ones checked in
+// validation/regions.tsv, except RHD's, which is EXAMPLE_GENE's: the
+// validation region has more nodes than are laid out without asking
+// (AUTO_LAYOUT_MAX_NODES). GSTM1 is on the GRCh38 graph, since CHM13 doesn't
+// have the gene.
+export interface QueryExample {
+  title: string
+  region: string
+  description: string
+  graphId: string
+}
+
+const GRCH38_EXAMPLE_GRAPH_ID = 'hprc-v2.1-mc-grch38.indexed.gfa.gz'
+
+export const QUERY_EXAMPLES: QueryExample[] = [
+  {
+    title: 'RHD deletion',
+    region: 'chr1:25,058,779-25,216,740',
+    description: 'A 70 kb deletion removes RHD: the RhD-negative blood group.',
+    graphId: EXAMPLE_GRAPH_ID,
+  },
+  {
+    title: 'An inversion on chr7',
+    region: 'chr7:54,330,000-54,540,000',
+    description: 'A 101 kb stretch lies the other way round in some haplotypes.',
+    graphId: EXAMPLE_GRAPH_ID,
+  },
+  {
+    title: 'C4A and C4B',
+    region: 'chr6:31,800,000-31,930,000',
+    description:
+      'The C4 genes vary in copy number, with or without a HERV-K insertion.',
+    graphId: EXAMPLE_GRAPH_ID,
+  },
+  {
+    title: 'GSTM1',
+    region: 'chr1:109,640,000-109,745,000',
+    description:
+      'On GRCh38, but deleted from many haplotypes (GSTM1-null), as from CHM13.',
+    graphId: GRCH38_EXAMPLE_GRAPH_ID,
+  },
+]

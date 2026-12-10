@@ -333,6 +333,9 @@ interface GraphCanvasProps {
   selectedGeneParts?: ReadonlySet<string>
   onSelectGene?: (gene: GeneRecord | null) => void
   onGenePartsChange?: (parts: ReadonlySet<string>) => void
+  // Bumped when the gene or its parts are picked (here or in the Structure
+  // view), to zoom to them.
+  geneZoomRequestId?: number
   // Feature C (copy-number track): names of paths the user has toggled on in
   // the Paths legend, each drawn as its own colored line.
   copyNumberPathNames?: string[]
@@ -618,6 +621,7 @@ function GraphCanvasComponent({
   selectedGeneParts = NO_GENE_PARTS,
   onSelectGene,
   onGenePartsChange,
+  geneZoomRequestId = 0,
   copyNumberPathNames,
   bubbles = null,
   highlightedBubble = null,
@@ -3783,8 +3787,9 @@ function GraphCanvasComponent({
   const geneList = useMemo(() => (geneMap ? listGenes(geneMap) : []), [geneMap])
   const closeGene = useCallback(() => onSelectGene?.(null), [onSelectGene])
 
-  // Zooms to the selected gene's picked parts.
-  const handleZoomToGenePick = useCallback(() => {
+  // Zooms to the selected gene's picked parts when they are picked.
+  const handledGeneZoomRef = useRef(geneZoomRequestId)
+  const zoomToGenePick = useCallback(() => {
     if (!genePick) return
     const { indexByName } = getSegmentIndex(graph)
     let minX = Infinity
@@ -3803,6 +3808,11 @@ function GraphCanvasComponent({
     }
     if (minX !== Infinity) focusViewOnBox(minX, maxX, minY, maxY, 1.5)
   }, [displayGraph.nodes, focusViewOnBox, genePick, graph])
+  useEffect(() => {
+    if (handledGeneZoomRef.current === geneZoomRequestId) return
+    handledGeneZoomRef.current = geneZoomRequestId
+    zoomToGenePick()
+  }, [geneZoomRequestId, zoomToGenePick])
 
   // Export: what is in view, with the hover box if asked for, and legends
   // (the app's for the color scheme, then the paths drawn, the copy-number
@@ -4232,7 +4242,6 @@ function GraphCanvasComponent({
         onSelectGene={onSelectGene}
         onCloseGene={closeGene}
         onGenePartsChange={onGenePartsChange}
-        onZoomToGenePick={genePick ? handleZoomToGenePick : undefined}
       />
     </div>
   )

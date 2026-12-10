@@ -493,134 +493,374 @@ body:has(.app.dark-mode) {
   gap: 0 24px;
 }
 
-.graph-control-form .compute-button {
-  width: auto;
-  min-width: 200px;
-  padding: 10px 24px;
+/* Start page: one plain box in the middle of the page. */
+.start-page {
+  max-width: 600px;
+  margin: 6vh auto 40px;
 }
 
-/* Query tab: the mode switch, then the main fields in one row (Graph, then
-   the track/gene/node and the region), then the options. */
-.query-mode-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 22px;
-  margin-bottom: 22px;
+.start-card {
+  padding: 24px 28px;
+  border: 1px solid #ddd;
+  background: white;
+}
+
+.app.dark-mode .start-card {
+  border-color: #444;
+  background: #2a2a2a;
+}
+
+.start-title {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.start-field {
+  margin-bottom: 14px;
+}
+
+.start-field > label:not(.start-setting) {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.start-field > .control-input,
+.start-field .gene-search .control-input,
+.start-field .search-select .control-input {
+  padding: 9px 10px;
   font-size: 15px;
 }
 
-.query-mode-bar label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
+.start-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px 18px;
 }
 
-.query-mode-bar label:has(input:disabled) {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.query-mode-bar input {
-  margin: 0;
-}
-
-.query-mode-title {
-  font-weight: 600;
-}
-
-.query-main-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 360px));
-  gap: 0 20px;
-  /* With the fields' own 15px margin, the same gap as above the row. */
-  margin-bottom: 7px;
-}
-
-.query-main-field label {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.query-main-field .control-input {
-  padding: 10px 12px;
-  font-size: 16px;
-}
-
-.query-options-row {
+.start-setting {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 28px;
-  margin-bottom: 16px;
+  gap: 6px 10px;
   font-size: 14px;
 }
 
-.query-options-note {
-  margin: -8px 0 16px;
-}
-
-.query-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
-.query-option.extraction-mode-options {
-  margin: 0;
-  gap: 6px 14px;
-}
-
-.query-option.extraction-mode-options label {
+.start-setting label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   cursor: pointer;
 }
 
-.query-option input[type='checkbox'],
-.query-option input[type='radio'] {
+.start-setting input[type='checkbox'],
+.start-setting input[type='radio'] {
   margin: 0;
 }
 
-.query-option .control-input {
-  width: 160px;
+.start-setting-name {
+  width: 150px;
+  flex-shrink: 0;
+  color: #555;
 }
 
-.query-option .query-option-number {
+.app.dark-mode .start-setting-name {
+  color: #bbb;
+}
+
+.start-setting .control-input {
+  width: auto;
+}
+
+.start-setting .start-number {
   width: 100px;
 }
 
-.graph-control-form .query-submit .compute-button {
-  min-width: 260px;
-  padding: 12px 28px;
-  font-size: 16px;
-}
-
-.gene-field-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gene-field-row .gene-search {
+.start-setting .search-select {
   flex: 1;
-  min-width: 0;
+  min-width: 200px;
 }
 
-.gene-flank {
-  display: inline-flex;
+.start-setting .search-select .control-input {
+  width: 100%;
+}
+
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 10px 14px;
+  margin-top: 18px;
+}
+
+.start-actions .start-explore {
+  width: auto;
+  padding: 9px 28px;
+  font-size: 15px;
+}
+
+.start-actions .menu-button {
+  padding: 8px 14px;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #0066cc;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.app.dark-mode .link-button {
+  color: #7fb2ff;
+}
+
+.start-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 12px;
+  color: #555;
+  font-size: 13px;
+}
+
+.start-status code {
+  overflow-wrap: anywhere;
+}
+
+.app.dark-mode .start-status {
+  color: #bbb;
+}
+
+.start-examples {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid #ddd;
+}
+
+.app.dark-mode .start-examples {
+  border-top-color: #444;
+}
+
+.start-examples h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.start-examples ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-example {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 7px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.start-example:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.start-example-title {
+  color: #0066cc;
+  font-size: 14px;
+}
+
+.start-example:hover:not(:disabled) .start-example-title {
+  text-decoration: underline;
+}
+
+.app.dark-mode .start-example-title {
+  color: #7fb2ff;
+}
+
+.start-example-region,
+.start-example-description {
+  color: #666;
+  font-size: 13px;
+}
+
+.start-example-region {
+  font-variant-numeric: tabular-nums;
+}
+
+.start-example-description {
+  grid-column: 1 / -1;
+}
+
+.app.dark-mode .start-example-region,
+.app.dark-mode .start-example-description {
+  color: #aaa;
+}
+
+/* Folded sections (Other settings, Linear options, More options): a plain
+   line with a triangle that turns when opened. */
+.disclosure > summary,
+.disclosure-toggle {
+  display: inline-block;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary::before,
+.disclosure-toggle::before {
+  content: '▸';
+  display: inline-block;
+  width: 1.1em;
+  color: #777;
+}
+
+.disclosure[open] > summary::before,
+.disclosure-toggle[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.disclosure > summary:hover,
+.disclosure-toggle:hover {
+  color: #0066cc;
+}
+
+.app.dark-mode .disclosure > summary:hover,
+.app.dark-mode .disclosure-toggle:hover {
+  color: #7fb2ff;
+}
+
+/* Results page: what was queried, in the header bar. */
+.header-query {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
 }
 
-.query-main-field .gene-flank .control-input {
-  width: 96px;
-  padding: 10px 6px;
+.header-query strong {
+  font-weight: 600;
+}
+
+.header-query span {
+  overflow: hidden;
+  color: #666;
+  text-overflow: ellipsis;
+}
+
+.app.dark-mode .header-query span {
+  color: #aaa;
+}
+
+.results-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The Graph and Structure views: one above the other, the hidden one taking
+   no height, or side by side in Both. */
+.views {
+  display: flex;
+  flex-direction: column;
+}
+
+.views-both {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.view-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.views-both > .view-column {
+  flex: none;
+}
+
+/* Above each view: Go to Node, or Find haplotype, Fit and Help. */
+.view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 32px;
+}
+
+.view-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Under the graph: Force-directed or Linear, and Linear's options. */
+.layout-bar {
+  margin-top: 10px;
+}
+
+.layout-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.layout-bar-label {
+  color: #666;
+  font-size: 14px;
+}
+
+.app.dark-mode .layout-bar-label {
+  color: #aaa;
+}
+
+.layout-bar .view-switch button {
+  padding: 6px 14px;
+}
+
+.layout-bar-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 380px));
+  gap: 0 28px;
+  margin-top: 12px;
+}
+
+.more-options > .controls-section {
+  margin-top: 8px;
 }
 
 /* SearchSelect: a text box that lists every option when focused. */
@@ -819,30 +1059,6 @@ body:has(.app.dark-mode) {
   cursor: not-allowed;
 }
 
-/* Backend graph extraction controls */
-.gfaidx-job-status {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-bottom: 16px;
-  padding: 10px;
-  border: 1px solid #8aa9cc;
-  border-radius: 4px;
-  background: #eef6ff;
-  color: #234b73;
-  font-size: 13px;
-}
-
-.gfaidx-job-status code {
-  overflow-wrap: anywhere;
-}
-
-.app.dark-mode .gfaidx-job-status {
-  border-color: #496b91;
-  background: #17293c;
-  color: #b9d7f5;
-}
-
 .layout-error {
   margin-top: 10px;
   padding: 10px;
@@ -862,36 +1078,6 @@ body:has(.app.dark-mode) {
   border-color: #7a3b3b;
   background: #3a1f1f;
   color: #f5a9a9;
-}
-
-.control-group .checkbox-control-label,
-.control-group .extraction-mode-options label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.control-group .checkbox-control-label input,
-.control-group .extraction-mode-options input {
-  margin: 0;
-}
-
-.extraction-mode-options {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-bottom: 6px;
-}
-
-.control-group .extraction-mode-options label {
-  margin: 0;
-  cursor: pointer;
-}
-
-.control-group .extraction-mode-options label:has(input:disabled) {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .control-select,
@@ -951,10 +1137,6 @@ body:has(.app.dark-mode) {
 
 .app.dark-mode .control-error {
   color: #ffb8b8;
-}
-
-.graph-control-form .compute-button {
-  margin-top: 4px;
 }
 
 /* Controls */
@@ -2348,8 +2530,7 @@ canvas {
   margin: 6px 0;
 }
 
-.gene-part-actions button,
-.gene-part-zoom {
+.gene-part-actions button {
   padding: 2px 8px;
   font-size: 12px;
 }
@@ -2358,10 +2539,6 @@ canvas {
   max-height: 240px;
   overflow-y: auto;
   padding-right: 4px;
-}
-
-.gene-part-zoom {
-  margin-top: 8px;
 }
 
 .selection-gene-part {
@@ -2604,6 +2781,7 @@ canvas {
 
 .synteny-status {
   color: #555;
+  font-size: 13px;
 }
 
 .synteny-search {
@@ -2632,6 +2810,21 @@ canvas {
   color: #444;
 }
 
+.synteny-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.synteny-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .synteny-legend-gradient {
   display: inline-block;
   width: 160px;
@@ -2639,30 +2832,29 @@ canvas {
   border-radius: 2px;
 }
 
-.synteny-legend-note {
-  color: #666;
+.synteny-help {
+  position: relative;
 }
 
-.synteny-hint {
-  margin: 0;
+.synteny-help-button {
+  padding: 4px 10px;
+  font-size: 13px;
 }
 
-.synteny-method-toggle {
-  padding: 0;
-  border: none;
-  background: none;
-  color: #2563eb;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
+/* The Help button's box, over the view. */
 .synteny-method {
-  max-width: 860px;
-  padding: 10px 14px;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: min(560px, calc(100vw - 48px));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px 16px;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   background: #f9fafb;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -2672,7 +2864,12 @@ canvas {
   font-size: 13px;
 }
 
-.synteny-method ol {
+.synteny-method * + h4 {
+  margin-top: 14px;
+}
+
+.synteny-method ol,
+.synteny-method ul {
   margin: 0;
   padding-left: 20px;
 }
@@ -2684,10 +2881,6 @@ canvas {
 .synteny-method p {
   margin: 8px 0 0;
   color: #555;
-}
-
-.app.dark-mode .synteny-method-toggle {
-  color: #93c5fd;
 }
 
 .app.dark-mode .synteny-method {
@@ -2708,6 +2901,8 @@ canvas {
   overflow-y: auto;
   overflow-x: hidden;
   border: 1px solid #e5e7eb;
+  /* The canvas's own background (syntenyDraw), under rows that end early. */
+  background: #ffffff;
 }
 
 .synteny-canvas {
@@ -2746,13 +2941,13 @@ canvas {
 
 .app.dark-mode .synteny-status,
 .app.dark-mode .synteny-search-result,
-.app.dark-mode .synteny-legend,
-.app.dark-mode .synteny-legend-note {
+.app.dark-mode .synteny-legend {
   color: #bbb;
 }
 
 .app.dark-mode .synteny-scroll {
   border-color: #333;
+  background: #1a1a1a;
 }
 
 .app.dark-mode .synteny-tooltip {

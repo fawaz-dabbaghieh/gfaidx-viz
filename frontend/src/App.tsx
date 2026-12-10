@@ -14,7 +14,8 @@ import type { PickedTraversal } from './components/BubbleTraversals'
 import { BubblesPanel } from './components/BubblesPanel'
 import { HaplotypesPanel } from './components/HaplotypesPanel'
 import { StatsPanel } from './components/StatsPanel'
-import { GraphExtractionControls } from './components/GraphExtractionControls'
+import { LayoutBar } from './components/LayoutBar'
+import { StartPage, type QueryMode } from './components/StartPage'
 import { DownloadGraphsDialog } from './components/DownloadGraphsDialog'
 import { HeaderLinks } from './components/HeaderLinks'
 import { HelpIcon } from './components/HelpIcon'
@@ -54,7 +55,14 @@ import {
   defaultTrackIndex,
   loadBuiltInGenes,
 } from './utils/builtInGenes'
-import { EXAMPLE_GRAPH_ID } from './utils/exampleQuery'
+import {
+  EXAMPLE_FLANK_BP,
+  EXAMPLE_GRAPH_ID,
+  QUERY_EXAMPLES,
+  type QueryExample,
+} from './utils/exampleQuery'
+import type { ParsedRegion } from './utils/regionText'
+import { resolveQuery } from './utils/resolveQuery'
 import {
   DEFAULT_HAPLOTYPE_GAP,
   gfaidxRegionCommand,
@@ -116,13 +124,6 @@ function normalizeBackendUrl(url: string): string {
   return url.trim().replace(/\/+$/, '')
 }
 
-// Genomic coordinates are always whole basepairs, so any "." or "," a user
-// types is a thousands separator - either convention, e.g. "2,500,000" or
-// "2.500.000" - never a decimal point. Strip both before parsing.
-function parseCoordinateInput(value: string): number {
-  return Number(value.replace(/[.,]/g, ''))
-}
-
 function formatElapsedSeconds(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
   const minutes = Math.floor(totalSeconds / 60)
@@ -159,14 +160,16 @@ const LARGE_GRAPH_NODE_WARNING_THRESHOLD = 50000
 const AUTO_LAYOUT_MAX_NODES = 12000
 const NO_PATH_NAMES = new Set<string>()
 
-// The canvas fills the graph section's width (minus the info panel) and about
-// one screen of height. CHROME is the section's own header and padding.
+// The canvas fills the graph section's width (minus the info panel) and the
+// screen's height, less the page's header, the graph section's own header
+// and padding, the toolbar above the graph and the layout bar under it. In
+// Both, the graph and the Structure view split the width.
 const MIN_CANVAS_WIDTH = 400
+const MIN_BOTH_VIEW_WIDTH = 280
 const MIN_CANVAS_HEIGHT = 480
-const GRAPH_SECTION_CHROME_HEIGHT = 90
+const GRAPH_SECTION_CHROME_HEIGHT = 290
 
 const CONTROL_TABS = [
-  { id: 'query', label: 'Query' },
   { id: 'display', label: 'Display' },
   { id: 'paths', label: 'Paths' },
   { id: 'bubbles', label: 'Bubbles' },
@@ -189,15 +192,22 @@ const INT32_MAX = 2_147_483_647
 // handed a new array (and re-rendered) on every App render.
 const NO_GENES: GeneRecord[] = []
 const NO_GENE_PARTS: ReadonlySet<string> = new Set()
+const WHOLE_GENE: ReadonlySet<string> = new Set(['gene'])
 
 // Where the current graph came from: "key: value" lines for the download
-// headers, and the haplotype gap (in bases) of an all-haplotypes query.
+// headers, a short title for the results page, and the haplotype gap (in
+// bases) of an all-haplotypes query.
 interface GraphOrigin {
   lines: string[]
+  title?: string
+  // The indexed graph a query ran on.
+  graphId?: string
   haplotypeGapBp?: number | null
 }
 
 function App({ worker, onStopLayout }: AppProps) {
+  // The start page with the query, or the results page with the graph.
+  const [page, setPage] = useState<'start' | 'results'>('start')
   const [layoutOptions, setLayoutOptions] = useState<LayoutOptions>({
     quality: 2,
     linearLayout: false,
@@ -212,7 +222,7 @@ function App({ worker, onStopLayout }: AppProps) {
   })
   // Set when a coordinate-region query's own path/walk couldn't be used as
   // the linear layout backbone (it repeats a segment), so the user knows why
-  // they got the normal force-directed layout instead of what they asked for.
+  // Linear doesn't follow the region they asked for.
   const [linearLayoutFallbackWarning, setLinearLayoutFallbackWarning] =
     useState<string | null>(null)
   const [layoutResult, setLayoutResult] = useState<LayoutResult | null>(null)
@@ -313,11 +323,12 @@ function App({ worker, onStopLayout }: AppProps) {
     return saved !== null ? JSON.parse(saved) : true
   })
   const [colorScheme, setColorScheme] = useState<ColorScheme>('uniform')
-  // The graph itself, or its haplotypes' structure against the reference.
-  const [mainView, setMainView] = useState<'graph' | 'structure'>('graph')
-  // Both views stay mounted (the other one hidden) once the Structure view
-  // has been opened for the current graph, so switching keeps each view's
-  // zoom, scroll and settings. A new graph unmounts it until it is opened.
+  // The graph itself, its haplotypes' structure against the reference, or
+  // both side by side.
+  const [mainView, setMainView] = useState<'graph' | 'both' | 'structure'>('both')
+  // Both views stay mounted (one hidden) once the Structure view has been
+  // shown for the current graph, so switching keeps each view's zoom, scroll
+  // and settings. A new graph unmounts it until it is shown.
   const [structureOpened, setStructureOpened] = useState(false)
   // A path followed in the graph view (Paths tab), to see its direction.
   const [followedPathName, setFollowedPathName] = useState<string | null>(null)
@@ -395,23 +406,33 @@ function App({ worker, onStopLayout }: AppProps) {
   const [isLoadingIndexedGraphs, setIsLoadingIndexedGraphs] = useState(false)
   const [indexedGraphError, setIndexedGraphError] = useState<string | null>(null)
   const [regionPaths, setRegionPaths] = useState<RegionPath[]>([])
+  // The graph regionPaths were loaded for, so an example waits for its own
+  // graph's tracks.
+  const [regionPathsGraphId, setRegionPathsGraphId] = useState('')
   const [selectedRegionPathIndex, setSelectedRegionPathIndex] = useState(0)
   const [isLoadingRegionPaths, setIsLoadingRegionPaths] = useState(false)
   const [regionPathError, setRegionPathError] = useState<string | null>(null)
+  const [queryMode, setQueryMode] = useState<QueryMode>('region')
+  // The start page's search text: a gene or a region.
+  const [queryText, setQueryText] = useState('')
+  const [queryError, setQueryError] = useState<string | null>(null)
+  const [geneFlank, setGeneFlank] = useState(String(EXAMPLE_FLANK_BP))
+  // An example waiting for its graph's coordinate tracks before it runs.
+  const [pendingExample, setPendingExample] = useState<QueryExample | null>(null)
   const [subgraphStartNode, setSubgraphStartNode] = useState('')
   const [subgraphMaxNodes, setSubgraphMaxNodes] = useState('200')
   const [regionMaxNodes, setRegionMaxNodes] = useState('200')
   const [regionHaplotypeGap, setRegionHaplotypeGap] = useState(DEFAULT_HAPLOTYPE_GAP)
   const [extractionWithCoords, setExtractionWithCoords] = useState(true)
   const [extractAllHaplotypes, setExtractAllHaplotypes] = useState(true)
+  // The reference sample for a graph without coordinate tracks.
   const [manualRegionReference, setManualRegionReference] = useState('')
-  const [manualRegionSequence, setManualRegionSequence] = useState('')
-  const [regionStart, setRegionStart] = useState('')
-  const [regionEnd, setRegionEnd] = useState('')
   const [gfaidxJobProgress, setGfaidxJobProgress] =
     useState<GfaidxJobProgress | null>(null)
   const gfaidxJobAbortController = useRef<AbortController | null>(null)
-  const [controlTab, setControlTab] = useState<ControlTab>('query')
+  const [controlTab, setControlTab] = useState<ControlTab>('display')
+  // The More options section under the graph, which holds the tabs.
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false)
   const [bedAnnotations, setBedAnnotations] = useState<BedAnnotation[]>([])
   const [selectedBedAnnotation, setSelectedBedAnnotation] =
     useState<BedAnnotation | null>(null)
@@ -615,11 +636,9 @@ function App({ worker, onStopLayout }: AppProps) {
         setIsLoadingRegionPaths(false)
         setRegionPathError(null)
         setRegionPaths([])
+        setRegionPathsGraphId('')
         setSelectedRegionPathIndex(0)
         setManualRegionReference('')
-        setManualRegionSequence('')
-        setRegionStart('')
-        setRegionEnd('')
         return
       }
 
@@ -627,11 +646,9 @@ function App({ worker, onStopLayout }: AppProps) {
         setIsLoadingRegionPaths(true)
         setRegionPathError(null)
         setRegionPaths([])
+        setRegionPathsGraphId('')
         setSelectedRegionPathIndex(0)
         setManualRegionReference('')
-        setManualRegionSequence('')
-        setRegionStart('')
-        setRegionEnd('')
 
         const response = await fetch(
           `${backendUrl}/api/gfaidx/graphs/${encodeURIComponent(
@@ -647,25 +664,8 @@ function App({ worker, onStopLayout }: AppProps) {
         if (cancelled) return
 
         setRegionPaths(paths)
-        const defaultIndex = defaultTrackIndex(paths, selectedIndexedGraph)
-        setSelectedRegionPathIndex(defaultIndex)
-        const defaultPath = paths[defaultIndex]
-        if (defaultPath) {
-          // See handleSelectedRegionPathChange for why null is handled here.
-          const defaultEnd =
-            defaultPath.end === null
-              ? defaultPath.start + 100000
-              : Math.min(defaultPath.start + 100000, defaultPath.end)
-          setManualRegionReference(defaultPath.reference)
-          setManualRegionSequence(defaultPath.sequence)
-          setRegionStart(String(defaultPath.start))
-          setRegionEnd(String(defaultEnd))
-        } else {
-          setManualRegionReference('')
-          setManualRegionSequence('')
-          setRegionStart('')
-          setRegionEnd('')
-        }
+        setRegionPathsGraphId(selectedIndexedGraph)
+        setSelectedRegionPathIndex(defaultTrackIndex(paths, selectedIndexedGraph))
       } catch (error) {
         if (cancelled) return
 
@@ -676,10 +676,6 @@ function App({ worker, onStopLayout }: AppProps) {
         setRegionPathError(message)
         setRegionPaths([])
         setSelectedRegionPathIndex(0)
-        setManualRegionReference('')
-        setManualRegionSequence('')
-        setRegionStart('')
-        setRegionEnd('')
       } finally {
         if (!cancelled) {
           setIsLoadingRegionPaths(false)
@@ -693,53 +689,6 @@ function App({ worker, onStopLayout }: AppProps) {
       cancelled = true
     }
   }, [backendUrl, selectedGraphSupportsExtraction, selectedIndexedGraph])
-
-  const handleSelectedRegionPathChange = useCallback(
-    (index: number) => {
-      const regionPath = regionPaths[index]
-      setSelectedRegionPathIndex(index)
-
-      if (regionPath) {
-        // regionPath.end is null for a path gfaidx can't size (e.g. a pggb
-        // P-line with no .cdx entry) - there's no known upper bound to clamp
-        // against in that case, so just offer a 100kb window from the start.
-        const defaultEnd =
-          regionPath.end === null
-            ? regionPath.start + 100000
-            : Math.min(regionPath.start + 100000, regionPath.end)
-        setManualRegionReference(regionPath.reference)
-        setManualRegionSequence(regionPath.sequence)
-        setRegionStart(String(regionPath.start))
-        setRegionEnd(String(defaultEnd))
-      }
-    },
-    [regionPaths],
-  )
-
-  // The region field or a picked gene set the track and region together. A
-  // graph without coordinate tracks takes the sequence name as typed.
-  const handleSetRegion = useCallback(
-    (
-      regionPathIndex: number | null,
-      sequence: string,
-      start: number,
-      end: number,
-    ) => {
-      const regionPath =
-        regionPathIndex === null ? undefined : regionPaths[regionPathIndex]
-      if (regionPath) {
-        setSelectedRegionPathIndex(regionPathIndex!)
-        setManualRegionReference(regionPath.reference)
-        setManualRegionSequence(regionPath.sequence)
-      } else {
-        setManualRegionSequence(sequence)
-      }
-      setRegionStart(String(start))
-      setRegionEnd(String(end))
-      setLoadError(null)
-    },
-    [regionPaths],
-  )
 
   const handleBedAnnotationsChange = useCallback(
     (annotations: BedAnnotation[]) => {
@@ -790,24 +739,14 @@ function App({ worker, onStopLayout }: AppProps) {
           ? Math.min(matchingRegionPath.end, annotation.end + flankBp)
           : annotation.end + flankBp
 
+      // The region goes into the search field, on the matching track.
       setSelectedBedAnnotation(annotation)
-      setRegionStart(String(flankedStart))
-      setRegionEnd(String(flankedEnd))
-
-      if (matchingRegionPathIndex >= 0) {
-        setSelectedRegionPathIndex(matchingRegionPathIndex)
-        setManualRegionReference(
-          regionPaths[matchingRegionPathIndex]?.reference ?? '',
-        )
-        setManualRegionSequence(
-          regionPaths[matchingRegionPathIndex]?.sequence ?? annotation.chromosome,
-        )
-        setLoadError(null)
-      } else {
-        setManualRegionReference('')
-        setManualRegionSequence(annotation.chromosome)
-        setLoadError(null)
-      }
+      if (matchingRegionPath) setSelectedRegionPathIndex(matchingRegionPathIndex)
+      setQueryText(
+        `${matchingRegionPath?.sequence ?? annotation.chromosome}:${flankedStart}-${flankedEnd}`,
+      )
+      setQueryError(null)
+      setLoadError(null)
     },
     [regionPaths],
   )
@@ -882,6 +821,7 @@ function App({ worker, onStopLayout }: AppProps) {
         }
 
         setCurrentGraph(graph)
+        setPage('results')
         // Extraction results are re-downloadable by ticket, so there's no
         // need to also keep the text around; uploaded/URL text has no
         // backend copy to fall back on, so that one is kept.
@@ -913,19 +853,19 @@ function App({ worker, onStopLayout }: AppProps) {
 
         if (queriedPath && queriedPathRepeats) {
           setLinearLayoutFallbackWarning(
-            `Couldn't use "${queriedPath.name}" as the linear layout backbone ` +
-              'because it repeats a segment (it contains a loop) - showing ' +
-              'the normal layout instead.',
+            `Couldn't use "${queriedPath.name}" as the reference for Linear ` +
+              'because it repeats a segment (it contains a loop).',
           )
         }
 
-        // Linear layout and path display both key off path names from the
-        // previous graph, which almost never exist in a newly loaded one -
-        // except right after a coordinate-region query, where the queried
-        // path is a natural default backbone as long as it isn't a loop.
+        // A new graph is drawn force-directed first. Linear layout and path
+        // display both key off path names from the previous graph, which
+        // almost never exist in a newly loaded one - except right after a
+        // coordinate-region query, where the queried path is a natural
+        // reference for Linear as long as it isn't a loop.
         setLayoutOptions(current => ({
           ...current,
-          linearLayout: queriedPath !== undefined && !queriedPathRepeats,
+          linearLayout: false,
           referencePathName:
             queriedPath && !queriedPathRepeats ? queriedPath.name : '',
         }))
@@ -1158,6 +1098,8 @@ function App({ worker, onStopLayout }: AppProps) {
         extractionWithCoords,
         undefined,
         {
+          title: `Node ${startNode}, ${maxNodes.toLocaleString()} nodes around it`,
+          graphId: selectedIndexedGraph,
           lines: [
             `graph: ${selectedIndexedGraph}`,
             `start node: ${startNode}`,
@@ -1208,150 +1150,202 @@ function App({ worker, onStopLayout }: AppProps) {
     regionPaths[selectedRegionPathIndex]?.source === 'S'
   const regionAllHaplotypes = extractAllHaplotypes && !regionTrackIsRGFA
 
-  const handleExtractRegion = useCallback(async () => {
-    const selectedRegionPath = regionPaths[selectedRegionPathIndex]
-    const reference = selectedRegionPath?.reference ?? manualRegionReference.trim()
-    const sequence = selectedRegionPath?.sequence ?? manualRegionSequence.trim()
-    const start = parseCoordinateInput(regionStart)
-    const end = parseCoordinateInput(regionEnd)
-    const maxNodes = Number(regionMaxNodes)
-    const haplotypeGap = normalizeHaplotypeGap(regionHaplotypeGap)
+  // Runs a region query; label names what was searched for (a gene), if
+  // anything beyond the region itself.
+  const handleExtractRegion = useCallback(
+    async (region: ParsedRegion, label: string | null) => {
+      const selectedRegionPath =
+        region.trackIndex === null ? undefined : regionPaths[region.trackIndex]
+      const reference = selectedRegionPath?.reference ?? manualRegionReference.trim()
+      const { sequence, start, end } = region
+      const maxNodes = Number(regionMaxNodes)
+      const haplotypeGap = normalizeHaplotypeGap(regionHaplotypeGap)
+      // See regionTrackIsRGFA.
+      const allHaplotypes = extractAllHaplotypes && selectedRegionPath?.source !== 'S'
 
-    if (!selectedIndexedGraph || !selectedGraphSupportsExtraction) {
-      setLoadError('Choose an indexed graph before extracting a region')
-      return
-    }
+      if (!selectedIndexedGraph || !selectedGraphSupportsExtraction) {
+        setLoadError('Choose an indexed graph before extracting a region')
+        return
+      }
 
-    if (!sequence) {
-      setLoadError('Enter a sequence before extracting a region')
-      return
-    }
+      if (
+        !allHaplotypes &&
+        (!Number.isInteger(maxNodes) ||
+          maxNodes < 1 ||
+          maxNodes > GFAIDX_MAX_NODES)
+      ) {
+        setLoadError(
+          `Neighborhood size must be between 1 and ${GFAIDX_MAX_NODES.toLocaleString()}`,
+        )
+        return
+      }
 
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0) {
-      setLoadError('Region start and end must be non-negative integers')
-      return
-    }
+      const gapError = allHaplotypes ? haplotypeGapError(haplotypeGap) : null
+      if (gapError) {
+        setLoadError(gapError)
+        return
+      }
 
-    if (end <= start) {
-      setLoadError('Region end must be greater than start')
-      return
-    }
+      try {
+        setLoadError(null)
 
-    if (
-      selectedRegionPath &&
-      (start < selectedRegionPath.start ||
-        (selectedRegionPath.end !== null && end > selectedRegionPath.end))
-    ) {
-      setLoadError('Region must stay within the selected coordinate track bounds')
-      return
-    }
-
-    if (
-      !regionAllHaplotypes &&
-      (!Number.isInteger(maxNodes) ||
-        maxNodes < 1 ||
-        maxNodes > GFAIDX_MAX_NODES)
-    ) {
-      setLoadError(
-        `Neighborhood size must be between 1 and ${GFAIDX_MAX_NODES.toLocaleString()}`,
-      )
-      return
-    }
-
-    const gapError = regionAllHaplotypes ? haplotypeGapError(haplotypeGap) : null
-    if (gapError) {
-      setLoadError(gapError)
-      return
-    }
-
-    try {
-      setLoadError(null)
-
-      const { gfaText, ticket } = await runBackendExtraction(
-        '/api/ticket/gfaidx/region',
-        {
-          graph_id: selectedIndexedGraph,
-          reference,
-          sequence,
-          start,
-          end,
-          max_nodes: regionAllHaplotypes ? undefined : maxNodes,
-          with_coords: extractionWithCoords,
-          all_haplotypes: regionAllHaplotypes,
-          haplotype_gap: regionAllHaplotypes ? haplotypeGap : undefined,
-        },
-      )
-      const referencePrefix = reference
-        ? `${reference}_`
-        : ''
-      const modeSuffix = regionAllHaplotypes ? '_all_haplotypes' : ''
-      const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
-      await loadGFAFromText(
-        gfaText,
-        `${selectedIndexedGraph}_${referencePrefix}${sequence}_${start}_${end}${modeSuffix}${coordinateSuffix}.gfa`,
-        'backend-extraction',
-        ticket,
-        extractionWithCoords,
-        { reference, sequence },
-        {
-          lines: [
-            `graph: ${selectedIndexedGraph}`,
-            `region: ${reference ? `${reference} ` : ''}${sequence}:${start}-${end}`,
-            regionAllHaplotypes
-              ? `method: all haplotypes, haplotype gap ${haplotypeGap}`
-              : `method: BFS, max nodes ${maxNodes}`,
-            `with coordinates: ${extractionWithCoords ? 'yes' : 'no'}`,
-          ],
-          haplotypeGapBp: regionAllHaplotypes
-            ? haplotypeGapBases(haplotypeGap)
-            : null,
-        },
-      )
-      finishGraphProcessing()
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-
-      const errorMessage =
-        error instanceof Error ? error.message : 'Failed to extract region'
-      const sizeLimitMessage = serverSizeLimitMessage(errorMessage)
-      const message = sizeLimitMessage ?? errorMessage
-      if (error instanceof GfaidxResultTooLargeError || sizeLimitMessage) {
-        setOversizedResult({
-          message,
-          downloadUrl:
-            error instanceof GfaidxResultTooLargeError ? error.downloadUrl : null,
-          command: gfaidxRegionCommand({
-            graphId: selectedIndexedGraph,
+        const { gfaText, ticket } = await runBackendExtraction(
+          '/api/ticket/gfaidx/region',
+          {
+            graph_id: selectedIndexedGraph,
             reference,
             sequence,
             start,
             end,
-            allHaplotypes: regionAllHaplotypes,
-            haplotypeGap,
-            maxNodes,
-            withCoords: extractionWithCoords,
-          }),
-        })
+            max_nodes: allHaplotypes ? undefined : maxNodes,
+            with_coords: extractionWithCoords,
+            all_haplotypes: allHaplotypes,
+            haplotype_gap: allHaplotypes ? haplotypeGap : undefined,
+          },
+        )
+        const referencePrefix = reference
+          ? `${reference}_`
+          : ''
+        const modeSuffix = allHaplotypes ? '_all_haplotypes' : ''
+        const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
+        await loadGFAFromText(
+          gfaText,
+          `${selectedIndexedGraph}_${referencePrefix}${sequence}_${start}_${end}${modeSuffix}${coordinateSuffix}.gfa`,
+          'backend-extraction',
+          ticket,
+          extractionWithCoords,
+          { reference, sequence },
+          {
+            lines: [
+              `graph: ${selectedIndexedGraph}`,
+              `region: ${reference ? `${reference} ` : ''}${sequence}:${start}-${end}`,
+              allHaplotypes
+                ? `method: all haplotypes, haplotype gap ${haplotypeGap}`
+                : `method: BFS, max nodes ${maxNodes}`,
+              `with coordinates: ${extractionWithCoords ? 'yes' : 'no'}`,
+            ],
+            title: `${label ? `${label} · ` : ''}${sequence}:${start.toLocaleString()}-${end.toLocaleString()}`,
+            graphId: selectedIndexedGraph,
+            haplotypeGapBp: allHaplotypes
+              ? haplotypeGapBases(haplotypeGap)
+              : null,
+          },
+        )
+        finishGraphProcessing()
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+
+        const errorMessage =
+          error instanceof Error ? error.message : 'Failed to extract region'
+        const sizeLimitMessage = serverSizeLimitMessage(errorMessage)
+        const message = sizeLimitMessage ?? errorMessage
+        if (error instanceof GfaidxResultTooLargeError || sizeLimitMessage) {
+          setOversizedResult({
+            message,
+            downloadUrl:
+              error instanceof GfaidxResultTooLargeError ? error.downloadUrl : null,
+            command: gfaidxRegionCommand({
+              graphId: selectedIndexedGraph,
+              reference,
+              sequence,
+              start,
+              end,
+              allHaplotypes,
+              haplotypeGap,
+              maxNodes,
+              withCoords: extractionWithCoords,
+            }),
+          })
+        }
+        setLoadError(message)
       }
-      setLoadError(message)
+    },
+    [
+      extractAllHaplotypes,
+      extractionWithCoords,
+      finishGraphProcessing,
+      loadGFAFromText,
+      manualRegionReference,
+      regionHaplotypeGap,
+      regionMaxNodes,
+      regionPaths,
+      runBackendExtraction,
+      selectedGraphSupportsExtraction,
+      selectedIndexedGraph,
+    ],
+  )
+
+  // The start page's Explore: a node neighborhood, or the gene or region in
+  // the search field.
+  const handleExplore = useCallback(async () => {
+    setQueryError(null)
+    if (queryMode === 'node') {
+      await handleExtractSubgraph()
+      return
     }
+    let resolved
+    try {
+      resolved = await resolveQuery(
+        queryText,
+        regionPaths,
+        selectedRegionPathIndex,
+        selectedIndexedGraph,
+        geneFlank,
+      )
+    } catch (error) {
+      resolved = { error: error instanceof Error ? error.message : String(error) }
+    }
+    if ('error' in resolved) {
+      setQueryError(resolved.error)
+      return
+    }
+    if (resolved.region.trackIndex !== null) {
+      setSelectedRegionPathIndex(resolved.region.trackIndex)
+    }
+    await handleExtractRegion(resolved.region, resolved.gene?.symbol ?? null)
   }, [
-    regionAllHaplotypes,
-    extractionWithCoords,
-    finishGraphProcessing,
-    loadGFAFromText,
-    manualRegionReference,
-    manualRegionSequence,
-    regionEnd,
-    regionHaplotypeGap,
-    regionMaxNodes,
+    geneFlank,
+    handleExtractRegion,
+    handleExtractSubgraph,
+    queryMode,
+    queryText,
     regionPaths,
-    regionStart,
-    runBackendExtraction,
-    selectedGraphSupportsExtraction,
     selectedIndexedGraph,
     selectedRegionPathIndex,
   ])
+
+  // An example switches to its graph, then runs once that graph's
+  // coordinate tracks are in.
+  const handleRunExample = useCallback((example: QueryExample) => {
+    setQueryMode('region')
+    setQueryText(example.region)
+    setQueryError(null)
+    setSelectedIndexedGraph(example.graphId)
+    setPendingExample(example)
+  }, [])
+  const handleExploreRef = useRef(handleExplore)
+  handleExploreRef.current = handleExplore
+  useEffect(() => {
+    if (
+      !pendingExample ||
+      isLoadingRegionPaths ||
+      regionPathsGraphId !== pendingExample.graphId ||
+      selectedIndexedGraph !== pendingExample.graphId
+    ) {
+      return
+    }
+    setPendingExample(null)
+    void handleExploreRef.current()
+  }, [isLoadingRegionPaths, pendingExample, regionPathsGraphId, selectedIndexedGraph])
+
+  // "Use as Start Node" in the node info panel: back to the start page,
+  // ready to explore that node's neighborhood.
+  const handleUseAsStartNode = useCallback((nodeName: string) => {
+    setSubgraphStartNode(nodeName)
+    setQueryMode('node')
+    setQueryError(null)
+    setPage('start')
+  }, [])
 
   // Handle loading from local file
   const handleLoadFromFile = useCallback(
@@ -1611,16 +1605,24 @@ function App({ worker, onStopLayout }: AppProps) {
   // The gene open in the info panel, and which of it is highlighted ('gene',
   // or exon and intron keys like 'exon:3'): one selection for the Graph and
   // Structure views, so either shows what was picked in the other. A newly
-  // opened gene highlights nothing until parts are ticked; a new graph or
-  // gene set closes it.
+  // opened gene is highlighted whole; a new graph or gene set closes it.
+  // Opening a gene or ticking parts zooms both views to them.
   const [selectedGene, setSelectedGene] = useState<GeneRecord | null>(null)
   const [selectedGeneParts, setSelectedGeneParts] =
     useState<ReadonlySet<string>>(NO_GENE_PARTS)
-  useEffect(() => {
-    setSelectedGeneParts(NO_GENE_PARTS)
-  }, [selectedGene])
+  const [geneZoomRequestId, setGeneZoomRequestId] = useState(0)
+  const handleSelectGene = useCallback((gene: GeneRecord | null) => {
+    setSelectedGene(gene)
+    setSelectedGeneParts(gene ? WHOLE_GENE : NO_GENE_PARTS)
+    if (gene) setGeneZoomRequestId(id => id + 1)
+  }, [])
+  const handleGenePartsChange = useCallback((parts: ReadonlySet<string>) => {
+    setSelectedGeneParts(parts)
+    if (parts.size > 0) setGeneZoomRequestId(id => id + 1)
+  }, [])
   useEffect(() => {
     setSelectedGene(null)
+    setSelectedGeneParts(NO_GENE_PARTS)
   }, [currentGraph, activeGeneTrack])
 
   // Which way the followed path walks each node, relative to the same
@@ -1707,7 +1709,7 @@ function App({ worker, onStopLayout }: AppProps) {
   const linearLayoutNeedsReferencePath =
     layoutOptions.linearLayout && !effectiveLayoutOptions.linearLayout
 
-  // Matches the "Number of Nodes" count shown above the graph window, so the
+  // Matches the node count shown above the graph window, so the
   // warning threshold means the same thing to the user in both places.
   const graphNodeCount =
     currentGraph?.sourceRecordCounts?.segments ?? currentGraph?.nodes.length ?? 0
@@ -1745,6 +1747,12 @@ function App({ worker, onStopLayout }: AppProps) {
   const [figureFormat, setFigureFormat] = useState<FigureFormat>(() =>
     localStorage.getItem('figureFormat') === 'png' ? 'png' : 'svg',
   )
+  // In Both, which view the Export button saves; Shift+S saves the one
+  // under the pointer.
+  const [figureView, setFigureView] = useState<'graph' | 'structure'>('graph')
+  const hoveredViewRef = useRef<'graph' | 'structure'>('graph')
+  const exportView =
+    mainView === 'both' ? figureView : mainView
   const [exportingFigure, setExportingFigure] = useState(false)
   const [figureError, setFigureError] = useState<string | null>(null)
   // The color scheme's legend, as in the Display tab, for a graph figure.
@@ -1808,12 +1816,13 @@ function App({ worker, onStopLayout }: AppProps) {
     return []
   }
   const exportCurrentFigure = (includeHover: boolean) => {
-    const handle = mainView === 'structure' ? structureFigureRef.current : graphFigureRef.current
+    const view = mainView === 'both' && includeHover ? hoveredViewRef.current : exportView
+    const handle = view === 'structure' ? structureFigureRef.current : graphFigureRef.current
     if (!handle || exportingFigure) return
     setExportingFigure(true)
     setFigureError(null)
     handle
-      .exportFigure(figureFormat, includeHover, mainView === 'graph' ? schemeLegends() : [])
+      .exportFigure(figureFormat, includeHover, view === 'graph' ? schemeLegends() : [])
       .catch(error => setFigureError(`Couldn't export the figure: ${error instanceof Error ? error.message : error}`))
       .finally(() => setExportingFigure(false))
   }
@@ -1861,22 +1870,37 @@ function App({ worker, onStopLayout }: AppProps) {
       window.removeEventListener('resize', handleResize)
     }
   }, [])
+  const isBothViews = mainView === 'both'
   const maxInfoPanelWidth = Math.max(
     SELECTION_INFO_PANEL_MIN_WIDTH,
-    graphSectionWidth - MIN_CANVAS_WIDTH - SELECTION_INFO_PANEL_GAP,
+    isBothViews
+      ? graphSectionWidth - 2 * (MIN_BOTH_VIEW_WIDTH + SELECTION_INFO_PANEL_GAP)
+      : graphSectionWidth - MIN_CANVAS_WIDTH - SELECTION_INFO_PANEL_GAP,
   )
   const clampedInfoPanelWidth = Math.min(
     maxInfoPanelWidth,
     Math.max(SELECTION_INFO_PANEL_MIN_WIDTH, infoPanelWidth),
   )
-  const canvasWidth = Math.max(
-    MIN_CANVAS_WIDTH,
-    graphSectionWidth - clampedInfoPanelWidth - SELECTION_INFO_PANEL_GAP,
-  )
+  // Each view's width; in Both, the graph's info panel sits between them.
+  const canvasWidth = isBothViews
+    ? Math.max(
+        MIN_BOTH_VIEW_WIDTH,
+        Math.floor(
+          (graphSectionWidth - clampedInfoPanelWidth - 2 * SELECTION_INFO_PANEL_GAP) / 2,
+        ),
+      )
+    : Math.max(
+        MIN_CANVAS_WIDTH,
+        graphSectionWidth - clampedInfoPanelWidth - SELECTION_INFO_PANEL_GAP,
+      )
   const canvasHeight = Math.max(
     MIN_CANVAS_HEIGHT,
     viewportHeight - GRAPH_SECTION_CHROME_HEIGHT,
   )
+  // In Both, the graph view's info panel serves both views, except while the
+  // graph isn't drawn (too large to draw without asking, or a layout error),
+  // when the Structure view shows its own. During a layout its place is kept.
+  const graphHasInfoPanel = layoutResult !== null || isComputing
 
   // Use a ref to track the current request ID, so a stale in-flight
   // computation (e.g. the user loaded a different graph, or hit Stop, while
@@ -1937,17 +1961,54 @@ function App({ worker, onStopLayout }: AppProps) {
     setIsComputing(false)
   }, [currentGraph])
 
-  // Lays out each newly loaded small graph once. Declared after the reset
+  // Cancels an in-progress layout computation. requestIdRef is bumped first
+  // so the terminated worker's eventual rejection (see BandageLayoutWorker's
+  // terminate()) is recognized as stale and ignored rather than clearing
+  // isComputing a second time.
+  const handleStopLayout = useCallback(async () => {
+    requestIdRef.current++
+    setIsComputing(false)
+    await onStopLayout()
+  }, [onStopLayout])
+
+  // Lays out each newly loaded small graph, and lays it out again whenever a
+  // layout option changes (e.g. Force-directed to Linear), stopping a layout
+  // still running with the old options. A large graph waits for its first
+  // layout to be asked for (handleComputeLayout). Declared after the reset
   // above, so its request ID isn't immediately made stale by it. The ref
-  // keeps a changed option or a fresh worker (after Stop or a failed layout)
-  // from starting another automatic layout of the same graph.
-  const autoLaidOutGraphRef = useRef<typeof currentGraph>(null)
+  // keeps a fresh worker (after Stop or a failed layout) from starting the
+  // same layout again.
+  const layoutOptionsKey = JSON.stringify(effectiveLayoutOptions)
+  const lastLayoutRequestRef = useRef<{ graph: Graph; key: string } | null>(null)
+  const handleComputeLayout = useCallback(() => {
+    if (!currentGraph) return
+    lastLayoutRequestRef.current = { graph: currentGraph, key: layoutOptionsKey }
+    void computeLayout()
+  }, [computeLayout, currentGraph, layoutOptionsKey])
   useEffect(() => {
-    if (!worker || !currentGraph) return
-    if (autoLaidOutGraphRef.current === currentGraph) return
-    autoLaidOutGraphRef.current = currentGraph
-    if (graphNodeCount <= AUTO_LAYOUT_MAX_NODES) void computeLayout()
-  }, [worker, currentGraph, graphNodeCount, computeLayout])
+    if (!currentGraph) return
+    const last = lastLayoutRequestRef.current
+    const isNewGraph = last?.graph !== currentGraph
+    if (!isNewGraph && last.key === layoutOptionsKey) return
+    if (isNewGraph && graphNodeCount > AUTO_LAYOUT_MAX_NODES) return
+    if (!worker) return
+    if (isComputing) {
+      // The effect runs again with the fresh worker.
+      void handleStopLayout()
+      return
+    }
+    // Sliders change the options many times a second.
+    const timeoutId = window.setTimeout(handleComputeLayout, isNewGraph ? 0 : 300)
+    return () => window.clearTimeout(timeoutId)
+  }, [
+    currentGraph,
+    graphNodeCount,
+    handleComputeLayout,
+    handleStopLayout,
+    isComputing,
+    layoutOptionsKey,
+    worker,
+  ])
 
   useEffect(() => {
     if (!processingGraph) {
@@ -1978,16 +2039,6 @@ function App({ worker, onStopLayout }: AppProps) {
 
     return () => window.clearInterval(intervalId)
   }, [isComputing])
-
-  // Cancels an in-progress layout computation. requestIdRef is bumped first
-  // so the terminated worker's eventual rejection (see BandageLayoutWorker's
-  // terminate()) is recognized as stale and ignored rather than clearing
-  // isComputing a second time.
-  const handleStopLayout = useCallback(async () => {
-    requestIdRef.current++
-    setIsComputing(false)
-    await onStopLayout()
-  }, [onStopLayout])
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -2048,6 +2099,11 @@ function App({ worker, onStopLayout }: AppProps) {
     localStorage.setItem('colorScale', colorScale)
   }, [colorScale])
 
+  const originGraphName = graphOrigin.graphId
+    ? (indexedGraphs.find(graph => graph.id === graphOrigin.graphId)?.name ??
+      graphOrigin.graphId)
+    : null
+
   return (
     <div className={`app ${isDarkMode ? 'dark-mode' : ''}`}>
       <header className="app-header">
@@ -2066,6 +2122,18 @@ function App({ worker, onStopLayout }: AppProps) {
                   <button
                     className="dropdown-item"
                     onClick={() => {
+                      fileInputRef.current?.click()
+                      setFileMenuOpen(false)
+                    }}
+                  >
+                    <div className="dropdown-item-title">Open Local File</div>
+                    <div className="dropdown-item-desc">
+                      Load GFA from your computer
+                    </div>
+                  </button>
+                  <button
+                    className="dropdown-item"
+                    onClick={() => {
                       setUrlDialogOpen(true)
                       setFileMenuOpen(false)
                     }}
@@ -2078,32 +2146,55 @@ function App({ worker, onStopLayout }: AppProps) {
                   <button
                     className="dropdown-item"
                     onClick={() => {
-                      fileInputRef.current?.click()
+                      void handleDownloadGfa()
+                      setFileMenuOpen(false)
+                    }}
+                    disabled={
+                      !currentGraph ||
+                      (currentGraphGfaText === null && currentGraphTicket === null) ||
+                      downloadingGfa
+                    }
+                  >
+                    <div className="dropdown-item-title">
+                      {downloadingGfa ? 'Downloading...' : 'Download Current Graph'}
+                    </div>
+                    <div className="dropdown-item-desc">
+                      Save the loaded graph to a .gfa file
+                    </div>
+                  </button>
+                  <button
+                    className="dropdown-item"
+                    onClick={() => {
+                      showDownloadGraphs()
                       setFileMenuOpen(false)
                     }}
                   >
-                    <div className="dropdown-item-title">Open Local File</div>
+                    <div className="dropdown-item-title">
+                      Download Indexed Graphs
+                    </div>
                     <div className="dropdown-item-desc">
-                      Load GFA from your computer
+                      To query them locally with gfaidx
                     </div>
                   </button>
                 </div>
               )}
             </div>
-
-            <button
-              className="menu-button menu-button-accent"
-              onClick={handleDownloadGfa}
-              disabled={
-                !currentGraph ||
-                (currentGraphGfaText === null && currentGraphTicket === null) ||
-                downloadingGfa
-              }
-              title="Save the currently loaded graph to a .gfa file"
-            >
-              {downloadingGfa ? 'Downloading...' : 'Download Current Graph'}
-            </button>
+            {page === 'results' && (
+              <button
+                type="button"
+                className="menu-button"
+                onClick={() => setPage('start')}
+              >
+                New query
+              </button>
+            )}
           </div>
+          {page === 'results' && currentGraph && (
+            <div className="header-query" title={graphOrigin.lines.join('\n')}>
+              <strong>{graphOrigin.title ?? currentGraph.name}</strong>
+              {originGraphName && <span>{originGraphName}</span>}
+            </div>
+          )}
           {SHOW_BACKEND_URL_CONTROL && (
             <form
               className="backend-url-control"
@@ -2129,14 +2220,6 @@ function App({ worker, onStopLayout }: AppProps) {
             </form>
           )}
           <div className="header-actions">
-            <button
-              type="button"
-              className="menu-button header-download-button"
-              onClick={showDownloadGraphs}
-              title="Download the indexed graphs to query them locally with gfaidx"
-            >
-              Download Indexed Graphs
-            </button>
             <HeaderLinks />
             <ThemeToggle isDarkMode={isDarkMode} onChange={setIsDarkMode} />
           </div>
@@ -2156,518 +2239,557 @@ function App({ worker, onStopLayout }: AppProps) {
       )}
 
       <main className="app-main">
-        {/* Everything that drives the graph lives in these tabs above it:
-            the query that extracts a subgraph, then how it's drawn. */}
-        <section className="visualization-section controls-section">
-          <div
-            className="view-switch"
-            role="tablist"
-            aria-label="Graph controls"
+        <div hidden={page !== 'start'}>
+          <StartPage
+            graphs={graphSelectionOptions}
+            selectedGraphId={selectedIndexedGraph}
+            onSelectedGraphIdChange={setSelectedIndexedGraph}
+            supportsExtraction={selectedGraphSupportsExtraction}
+            selectedGraphIsLocal={selectedGraphIsLocal}
+            graphListError={indexedGraphError}
+            isLoadingGraphs={isLoadingIndexedGraphs}
+            regionPaths={regionPaths}
+            selectedRegionPathIndex={selectedRegionPathIndex}
+            onSelectedRegionPathIndexChange={setSelectedRegionPathIndex}
+            regionPathError={regionPathError}
+            isLoadingRegionPaths={isLoadingRegionPaths}
+            queryMode={queryMode}
+            onQueryModeChange={mode => {
+              setQueryMode(mode)
+              setQueryError(null)
+            }}
+            queryText={queryText}
+            onQueryTextChange={text => {
+              setQueryText(text)
+              setQueryError(null)
+            }}
+            nodeStart={subgraphStartNode}
+            onNodeStartChange={setSubgraphStartNode}
+            queryError={queryError}
+            geneFlank={geneFlank}
+            onGeneFlankChange={setGeneFlank}
+            nodeMaxNodes={subgraphMaxNodes}
+            onNodeMaxNodesChange={setSubgraphMaxNodes}
+            regionMaxNodes={regionMaxNodes}
+            onRegionMaxNodesChange={setRegionMaxNodes}
+            regionHaplotypeGap={regionHaplotypeGap}
+            onRegionHaplotypeGapChange={setRegionHaplotypeGap}
+            withCoords={extractionWithCoords}
+            onWithCoordsChange={setExtractionWithCoords}
+            manualRegionReference={manualRegionReference}
+            onManualRegionReferenceChange={setManualRegionReference}
+            allHaplotypes={regionAllHaplotypes}
+            allHaplotypesUnavailable={regionTrackIsRGFA}
+            onAllHaplotypesChange={setExtractAllHaplotypes}
+            onExplore={handleExplore}
+            isExtracting={isExtractingSubgraph || pendingExample !== null}
+            jobProgress={gfaidxJobProgress}
+            isProcessingGraph={processingGraph}
+            bedAnnotations={bedAnnotations}
+            selectedBedAnnotation={selectedBedAnnotation}
+            onBedAnnotationsChange={handleBedAnnotationsChange}
+            onSelectBedAnnotation={handleSelectBedAnnotation}
+            onOpenFile={() => fileInputRef.current?.click()}
+            examples={
+              QUERY_EXAMPLES.filter(example =>
+                indexedGraphs.some(graph => graph.id === example.graphId),
+              )
+            }
+            onRunExample={handleRunExample}
+            onBackToResults={currentGraph ? () => setPage('results') : null}
+          />
+        </div>
+
+        {/* Kept laid out while the start page is shown, so the views keep
+            their size, zoom and scroll positions. */}
+        <div className={page === 'results' ? 'results-page' : 'results-page view-hidden'}>
+          <section
+            className="visualization-section graph-section"
+            ref={graphSectionRef}
           >
-            {CONTROL_TABS.map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                className={controlTab === tab.id ? 'active' : undefined}
-                onClick={() => setControlTab(tab.id)}
-                role="tab"
-                aria-selected={controlTab === tab.id}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Tabs stay mounted and are only hidden, so e.g. the path list
-              keeps its search text and scroll position between visits. */}
-          <div hidden={controlTab !== 'query'}>
-            <GraphExtractionControls
-              graphs={graphSelectionOptions}
-              selectedGraphId={selectedIndexedGraph}
-              onSelectedGraphIdChange={setSelectedIndexedGraph}
-              supportsExtraction={selectedGraphSupportsExtraction}
-              selectedGraphIsLocal={selectedGraphIsLocal}
-              graphListError={indexedGraphError}
-              isLoadingGraphs={isLoadingIndexedGraphs}
-              nodeMaxNodes={subgraphMaxNodes}
-              onNodeMaxNodesChange={setSubgraphMaxNodes}
-              regionMaxNodes={regionMaxNodes}
-              onRegionMaxNodesChange={setRegionMaxNodes}
-              regionHaplotypeGap={regionHaplotypeGap}
-              onRegionHaplotypeGapChange={setRegionHaplotypeGap}
-              withCoords={extractionWithCoords}
-              onWithCoordsChange={setExtractionWithCoords}
-              nodeStart={subgraphStartNode}
-              onNodeStartChange={setSubgraphStartNode}
-              onExtractNode={handleExtractSubgraph}
-              regionPaths={regionPaths}
-              selectedRegionPathIndex={selectedRegionPathIndex}
-              onSelectedRegionPathIndexChange={handleSelectedRegionPathChange}
-              regionPathError={regionPathError}
-              isLoadingRegionPaths={isLoadingRegionPaths}
-              manualRegionReference={manualRegionReference}
-              onManualRegionReferenceChange={setManualRegionReference}
-              manualRegionSequence={manualRegionSequence}
-              regionStart={regionStart}
-              regionEnd={regionEnd}
-              onSetRegion={handleSetRegion}
-              allHaplotypes={regionAllHaplotypes}
-              allHaplotypesUnavailable={regionTrackIsRGFA}
-              onAllHaplotypesChange={setExtractAllHaplotypes}
-              onExtractRegion={handleExtractRegion}
-              isExtracting={isExtractingSubgraph}
-              jobProgress={gfaidxJobProgress}
-              bedAnnotations={bedAnnotations}
-              selectedBedAnnotation={selectedBedAnnotation}
-              onBedAnnotationsChange={handleBedAnnotationsChange}
-              onSelectBedAnnotation={handleSelectBedAnnotation}
-            />
-          </div>
-          <div hidden={controlTab !== 'display'}>
-            <DisplayControls
-              options={layoutOptions}
-              onChange={setLayoutOptions}
-              isComputing={isComputing}
-              zoom={displayZoom}
-              onZoomChange={handleControlZoomChange}
-              hasPathsInGraph={hasPathsInGraph}
-              canOrderByNodeId={hasNumericNodeIds}
-              paths={currentGraph?.paths ?? []}
-              repeatedPathNames={repeatedPathNames}
-              colorScheme={colorScheme}
-              onColorSchemeChange={setColorScheme}
-              colorScale={colorScale}
-              onColorScaleChange={setColorScale}
-              haplotypeCount={legendWalkIndex?.haplotypes.length ?? 0}
-              noHaplotypesMessage={
-                currentGraph && legendWalkIndex
-                  ? noHaplotypesMessage(currentGraph, legendWalkIndex)
-                  : null
-              }
-              rgfaMaxRank={currentGraph ? getRGFAMaxRank(currentGraph) : null}
-              geneLegend={geneLegend}
-              isDarkMode={isDarkMode}
-              drawLabels={drawLabels}
-              onDrawLabelsChange={setDrawLabels}
-              hasGeneTrack={activeGeneTrack.length > 0}
-              geneTrackSource={geneTrackSource}
-              showGeneTrack={showGeneTrack}
-              onShowGeneTrackChange={setShowGeneTrack}
-            />
-          </div>
-          <div hidden={controlTab !== 'paths'}>
-            <div className="settings-tab-content">
-              <div className="control-group">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={drawPaths}
-                    onChange={e => setDrawPaths(e.target.checked)}
-                    disabled={isComputing || !hasPathsInGraph}
-                  />{' '}
-                  List Paths{!hasPathsInGraph && ' (no paths present)'}
-                </label>
-                <div className="control-hint">
-                  Show the path list. Select paths there to draw overlays.
-                </div>
-              </div>
-            </div>
-            {drawPaths &&
-              currentGraph?.paths &&
-              currentGraph.paths.length > 0 && (
-                <PathsLegend
-                  paths={currentGraph.paths}
-                  isDarkMode={isDarkMode}
-                  selectedPathNames={visiblePathNames}
-                  onTogglePath={handleTogglePath}
-                  onSelectAll={handleSelectAllPaths}
-                  onDeselectAll={handleDeselectAllPaths}
-                  filterToSelectedPaths={filterToSelectedPaths}
-                  onFilterToSelectedPathsChange={setFilterToSelectedPaths}
-                  onColorPathNodes={handleColorPathNodes}
-                  onClearNodeColors={handleClearPathNodeColors}
-                  copyNumberPathNames={copyNumberPathNames}
-                  onToggleCopyNumberPath={handleToggleCopyNumberPath}
-                  hasCopyNumberTrack={
-                    !!appliedLayoutOptions?.linearLayout &&
-                    !!appliedLayoutOptions?.referencePathName
-                  }
-                  followedPathName={followedPathName}
-                  followNote={
-                    followedPath?.referencePath
-                      ? `relative to ${followedPath.referencePath}`
-                      : 'relative to each node\'s + strand (no reference)'
-                  }
-                  onFollowPath={setFollowedPathName}
-                />
-              )}
-          </div>
-          <div hidden={controlTab !== 'bubbles'}>
-            <BubblesPanel
-              bubbles={currentBubbles}
-              graph={currentGraph}
-              isActive={controlTab === 'bubbles'}
-              isDarkMode={isDarkMode}
-              highlightedBubble={highlightedBubble}
-              onShowBubble={handleShowBubble}
-              pickedReferencePath={haplotypeReference}
-              preferredReferencePath={layoutOptions.referencePathName}
-              pickedTraversalId={pickedTraversal?.id ?? null}
-              onPickTraversal={setPickedTraversal}
-              origin={graphOrigin.lines}
-              onDownload={saveGfaTextAsFile}
-            />
-          </div>
-          <div hidden={controlTab !== 'haplotypes'}>
-            <HaplotypesPanel
-              graph={currentGraph}
-              isActive={controlTab === 'haplotypes'}
-              referencePath={haplotypeReference}
-              preferredReferencePath={layoutOptions.referencePathName}
-              onReferencePathChange={setHaplotypeReference}
-              origin={graphOrigin.lines}
-              queryHaplotypeGapBp={graphOrigin.haplotypeGapBp ?? null}
-              onDownload={saveGfaTextAsFile}
-            />
-          </div>
-          <div hidden={controlTab !== 'advanced'}>
-            <AdvancedControls
-              options={layoutOptions}
-              onChange={setLayoutOptions}
-              isComputing={isComputing}
-              contigThickness={contigThickness}
-              onContigThicknessChange={setContigThickness}
-              connectorThickness={connectorThickness}
-              onConnectorThicknessChange={setConnectorThickness}
-              labelLengthThreshold={labelLengthThreshold}
-              onLabelLengthThresholdChange={setLabelLengthThreshold}
-            />
-          </div>
-          <div hidden={controlTab !== 'styling'}>
-            <NodeStyleCsvPanel
-              hasGraph={!!currentGraph}
-              onLoadCsv={handleLoadNodeStyleCsv}
-              onClearCsv={handleClearNodeStyleCsv}
-              csvInfo={nodeStyleCsvInfo}
-              onLoadGeneTrackBed={handleLoadGeneTrackBed}
-              onClearGeneTrack={handleClearGeneTrack}
-              geneTrackFileName={geneTrackFileName}
-              geneTrackCount={geneTrackAnnotations.length}
-            />
-          </div>
-        </section>
-
-        <section
-          className="visualization-section graph-section"
-          ref={graphSectionRef}
-        >
-          <div className="graph-layout-header">
-            <div className="graph-layout-title">
-              <div className="view-switch" role="tablist" aria-label="View">
-                {(
-                  [
-                    ['graph', 'Graph'],
-                    ['structure', 'Structure'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    className={mainView === id ? 'active' : undefined}
-                    aria-selected={mainView === id}
-                    onClick={() => {
-                      if (id !== mainView) setStructureOpened(true)
-                      setMainView(id)
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {mainView === 'graph' && (
-              <button
-                type="button"
-                className="compute-button graph-layout-compute-button"
-                onClick={computeLayout}
-                disabled={!currentGraph || isComputing}
-                title={
-                  isLargeGraph
-                    ? 'Large graph - layout may be slow or use a lot of memory.'
-                    : undefined
-                }
-              >
-                {isComputing
-                  ? layoutResult
-                    ? 'Redrawing...'
-                    : 'Computing Layout...'
-                  : layoutResult
-                    ? 'Redraw'
-                    : 'Compute Layout'}
-              </button>
-              )}
-              {currentGraph?.sourceRecordCounts && (
-                <div className="graph-layout-counts">
-                  <span>
-                    Number of Nodes:{' '}
-                    {currentGraph.sourceRecordCounts.segments.toLocaleString()}
-                  </span>
-                  <span>
-                    Number of Edges:{' '}
-                    {currentGraph.sourceRecordCounts.links.toLocaleString()}
-                  </span>
-                  <span>
-                    Paths/Walks:{' '}
-                    {(currentGraph.paths?.length ?? 0).toLocaleString()}
-                  </span>
-                  {currentBubbles && (
-                    <span
-                      title={`${currentBubbles.wasmMs.toFixed(1)} ms in BubbleGun2, ${currentBubbles.totalMs.toFixed(1)} ms in total`}
-                    >
-                      Bubbles:{' '}
-                      {currentBubbles.bubbles.length.toLocaleString()} (
-                      {currentBubbles.counts.simple.toLocaleString()} simple,{' '}
-                      {currentBubbles.counts.super.toLocaleString()} super,{' '}
-                      {currentBubbles.counts.insertion.toLocaleString()}{' '}
-                      insertions) in {Math.round(currentBubbles.totalMs)} ms
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-            {mainView === 'graph' && (
-            <form
-              className="node-locator-form"
-              onSubmit={event => {
-                event.preventDefault()
-                handleLocateNode()
-              }}
-            >
-              <input
-                className="control-input node-locator-input"
-                type="search"
-                value={nodeLocatorInput}
-                onChange={event => {
-                  setNodeLocatorInput(event.currentTarget.value)
-                  setNodeLocatorError(null)
-                }}
-                placeholder="Node ID"
-                aria-label="Node ID to locate"
-                disabled={isComputing || !layoutResult}
-              />
-              <button
-                className="node-locator-button"
-                type="submit"
-                disabled={
-                  isComputing || !layoutResult || !nodeLocatorInput.trim()
-                }
-              >
-                Go to Node
-              </button>
-              <button
-                className="graph-stats-button"
-                type="button"
-                onClick={() => setStatsDialogOpen(true)}
-                disabled={!currentGraph}
-                title="Statistics of the loaded graph"
-              >
-                Statistics
-              </button>
-            </form>
-            )}
-            <div className="figure-export">
-              <select
-                className="figure-export-format"
-                value={figureFormat}
-                onChange={event => setFigureFormat(event.target.value as FigureFormat)}
-                aria-label="Figure format"
-              >
-                <option value="svg">SVG</option>
-                <option value="png">PNG</option>
-              </select>
-              <button
-                type="button"
-                className="graph-stats-button"
-                onClick={() => exportCurrentFigure(false)}
-                disabled={
-                  exportingFigure ||
-                  !currentGraph ||
-                  (mainView === 'graph' && (!layoutResult || isComputing))
-                }
-              >
-                {exportingFigure ? 'Exporting...' : 'Export Figure'}
-              </button>
-              <HelpIcon
-                wide
-                text={
-                  'Saves the view as it is on screen, with its legends below. SVG is vector, so it ' +
-                  'stays sharp and can be edited in Inkscape or Illustrator; PNG is 3× the on-screen ' +
-                  'size (about 290 dpi).\n\n' +
-                  'To include the box you are hovering over (e.g. the copy numbers), press Shift+S ' +
-                  'while hovering.'
-                }
-              />
-            </div>
-          </div>
-          {figureError && (
-            <div className="node-locator-error" role="alert">
-              {figureError}
-            </div>
-          )}
-          {nodeLocatorError && (
-            <div className="node-locator-error" role="alert">
-              {nodeLocatorError}
-            </div>
-          )}
-          {linearLayoutFallbackWarning && (
-            <div className="control-warning">{linearLayoutFallbackWarning}</div>
-          )}
-          {linearLayoutNeedsReferencePath && (
-            <div className="control-warning">
-              This graph's node IDs aren't numeric, so Linear Layout needs a
-              reference path - choose one in the Display tab. Until then the
-              normal layout is used.
-            </div>
-          )}
-          {layoutError && (
-            <div className="layout-error" role="alert">
-              {layoutError}
-            </div>
-          )}
-          {processingGraph ? (
-            <div className="loading" style={{ height: canvasHeight }}>
-              <div className="spinner"></div>
-              <p>
-                Processing graph... (
-                {formatElapsedSeconds(processingElapsedMs)})
-              </p>
-            </div>
-          ) : (
-            <>
-              {currentGraph && (mainView === 'structure' || structureOpened) && (
-                <div className={mainView === 'structure' ? undefined : 'view-hidden'}>
-                  <SyntenyView
-                    graph={currentGraph}
-                    pickedReferencePath={haplotypeReference}
-                    preferredReferencePath={layoutOptions.referencePathName}
-                    genes={activeGeneTrack}
-                    genesReferencePath={geneReferencePath}
-                    geneSource={geneTrackSource}
-                    selectedGene={selectedGene}
-                    selectedGeneParts={selectedGeneParts}
-                    onSelectGene={setSelectedGene}
-                    onGenePartsChange={setSelectedGeneParts}
-                    colorScale={colorScale}
-                    isDarkMode={isDarkMode}
-                    width={canvasWidth}
-                    height={canvasHeight}
-                    infoPanelWidth={clampedInfoPanelWidth}
-                    infoPanelMaxWidth={maxInfoPanelWidth}
-                    onInfoPanelWidthChange={setInfoPanelWidth}
-                    figureRef={structureFigureRef}
-                  />
-                </div>
-              )}
-              <div
-                className={
-                  mainView === 'structure' && currentGraph ? 'view-hidden' : undefined
-                }
-              >
-                {isComputing ? (
-                  <div className="loading" style={{ height: canvasHeight }}>
-                    <div className="spinner"></div>
-                    <p>Computing layout... ({formatElapsedSeconds(layoutElapsedMs)})</p>
-                    {layoutElapsedMs > 15000 && (
-                      <p className="loading-hint">
-                        Still working - large graphs, or Linear Layout with a
-                        reference path that only covers part of the graph, can
-                        take a while.
-                      </p>
-                    )}
+            <div className="graph-layout-header">
+              <div className="graph-layout-title">
+                <div className="view-switch" role="tablist" aria-label="View">
+                  {(
+                    [
+                      ['graph', 'Graph'],
+                      ['both', 'Both'],
+                      ['structure', 'Structure'],
+                    ] as const
+                  ).map(([id, label]) => (
                     <button
+                      key={id}
                       type="button"
-                      className="stop-layout-button"
-                      onClick={handleStopLayout}
+                      role="tab"
+                      className={mainView === id ? 'active' : undefined}
+                      aria-selected={mainView === id}
+                      onClick={() => {
+                        if (id !== 'graph') setStructureOpened(true)
+                        setMainView(id)
+                      }}
                     >
-                      Stop Layout
+                      {label}
                     </button>
-                  </div>
-                ) : layoutResult ? (
-                  <GraphCanvas
-                    layoutResult={layoutResult}
-                    graph={currentGraph}
-                    width={canvasWidth}
-                    height={canvasHeight}
-                    isDarkMode={isDarkMode}
-                    colorScheme={colorScheme}
-                    colorScale={colorScale}
-                    zoom={zoom}
-                    zoomRequestId={zoomRequestId}
-                    onInternalZoomChange={handleCanvasZoomChange}
-                    focusNodeId={focusNodeId}
-                    focusNodeRequestId={focusNodeRequestId}
-                    contigThickness={contigThickness}
-                    connectorThickness={connectorThickness}
-                    drawLabels={drawLabels}
-                    labelLengthThreshold={labelLengthThreshold}
-                    drawPaths={drawPaths}
-                    linearLayout={appliedLayoutOptions?.linearLayout ?? false}
-                    referencePathName={
-                      appliedLayoutOptions?.referencePathName ?? ''
-                    }
-                    visiblePathIds={visiblePathNameSet}
-                    filterToSelectedPaths={filterToSelectedPaths}
-                    nodeColorOverrides={nodeColorOverrides}
-                    csvColorOverrides={csvColorOverrides}
-                    nodeLabelOverrides={csvLabelOverrides}
-                    nodeCsvMetadata={csvNodeMetadata}
-                    geneTrackAnnotations={showGeneTrack ? activeGeneTrack : NO_GENES}
-                    geneAnnotations={activeGeneTrack}
-                    geneReferencePath={geneReferencePath}
-                    geneTrackSource={geneTrackSource}
-                    selectedGene={selectedGene}
-                    selectedGeneParts={selectedGeneParts}
-                    onSelectGene={setSelectedGene}
-                    onGenePartsChange={setSelectedGeneParts}
-                    copyNumberPathNames={copyNumberPathNames}
-                    bubbles={currentBubbles}
-                    highlightedBubble={highlightedBubble}
-                    onHighlightBubble={handleHighlightBubble}
-                    focusBubbleRequestId={focusBubbleRequestId}
-                    highlightedRoute={pickedTraversal?.nodes ?? null}
-                    followedPath={followedPath}
-                    onUseAsStartNode={setSubgraphStartNode}
-                    infoPanelWidth={clampedInfoPanelWidth}
-                    infoPanelMaxWidth={maxInfoPanelWidth}
-                    onInfoPanelWidthChange={setInfoPanelWidth}
-                    figureRef={graphFigureRef}
-                  />
-                ) : currentGraph ? (
-                  <div className="placeholder" style={{ height: canvasHeight }}>
-                    <div className="placeholder-content">
-                      <p>Press Compute Layout above to visualize the graph</p>
-                      {isLargeGraph && (
-                        <p className="placeholder-warning">
-                          This graph has {graphNodeCount.toLocaleString()}{' '}
-                          nodes, more than the{' '}
-                          {LARGE_GRAPH_NODE_WARNING_THRESHOLD.toLocaleString()}{' '}
-                          layout tends to stay comfortable at. Laying it out
-                          may be slow or use a lot of memory - you can still
-                          try it, or use "Download Current Graph" above and
-                          process it with a desktop tool instead.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="placeholder" style={{ height: canvasHeight }}>
-                    <p>Load a GFA file from the File menu to get started</p>
+                  ))}
+                </div>
+                {currentGraph?.sourceRecordCounts && (
+                  <div className="graph-layout-counts">
+                    {currentGraph.sourceRecordCounts.segments.toLocaleString()} nodes
+                    {' · '}
+                    {currentGraph.sourceRecordCounts.links.toLocaleString()} edges
+                    {' · '}
+                    {(currentGraph.paths?.length ?? 0).toLocaleString()} paths
                   </div>
                 )}
               </div>
-            </>
-          )}
-        </section>
+              <div className="figure-export">
+                <button
+                  className="graph-stats-button"
+                  type="button"
+                  onClick={() => setStatsDialogOpen(true)}
+                  disabled={!currentGraph}
+                  title="Statistics of the loaded graph"
+                >
+                  Statistics
+                </button>
+                {isBothViews && (
+                  <select
+                    className="figure-export-format"
+                    value={figureView}
+                    onChange={event =>
+                      setFigureView(event.target.value as 'graph' | 'structure')
+                    }
+                    aria-label="View to export"
+                  >
+                    <option value="graph">Graph</option>
+                    <option value="structure">Structure</option>
+                  </select>
+                )}
+                <select
+                  className="figure-export-format"
+                  value={figureFormat}
+                  onChange={event => setFigureFormat(event.target.value as FigureFormat)}
+                  aria-label="Figure format"
+                >
+                  <option value="svg">SVG</option>
+                  <option value="png">PNG</option>
+                </select>
+                <button
+                  type="button"
+                  className="graph-stats-button"
+                  onClick={() => exportCurrentFigure(false)}
+                  disabled={
+                    exportingFigure ||
+                    !currentGraph ||
+                    (exportView === 'graph' && (!layoutResult || isComputing))
+                  }
+                >
+                  {exportingFigure ? 'Exporting...' : 'Export Figure'}
+                </button>
+                <HelpIcon
+                  wide
+                  text={
+                    'Saves the view as it is on screen, with its legends below. SVG is vector, so it ' +
+                    'stays sharp and can be edited in Inkscape or Illustrator; PNG is 3× the on-screen ' +
+                    'size (about 290 dpi).\n\n' +
+                    'To include the box you are hovering over (e.g. the copy numbers), press Shift+S ' +
+                    'while hovering. With both views shown, Shift+S saves the one under the pointer.'
+                  }
+                />
+              </div>
+            </div>
+            {figureError && (
+              <div className="node-locator-error" role="alert">
+                {figureError}
+              </div>
+            )}
+            {nodeLocatorError && (
+              <div className="node-locator-error" role="alert">
+                {nodeLocatorError}
+              </div>
+            )}
+            {linearLayoutFallbackWarning &&
+              mainView !== 'structure' &&
+              layoutOptions.linearLayout && (
+                <div className="control-warning">{linearLayoutFallbackWarning}</div>
+              )}
+            {layoutError && (
+              <div className="layout-error" role="alert">
+                {layoutError}
+              </div>
+            )}
+            {processingGraph ? (
+              <div className="loading" style={{ height: canvasHeight }}>
+                <div className="spinner"></div>
+                <p>
+                  Processing graph... (
+                  {formatElapsedSeconds(processingElapsedMs)})
+                </p>
+              </div>
+            ) : (
+              <div className={isBothViews ? 'views views-both' : 'views'}>
+                <div
+                  className={
+                    mainView === 'structure' && currentGraph
+                      ? 'view-column view-hidden'
+                      : 'view-column'
+                  }
+                  style={
+                    isBothViews
+                      ? {
+                          width: graphHasInfoPanel
+                            ? canvasWidth + SELECTION_INFO_PANEL_GAP + clampedInfoPanelWidth
+                            : canvasWidth,
+                        }
+                      : undefined
+                  }
+                  onMouseEnter={() => (hoveredViewRef.current = 'graph')}
+                >
+                  <form
+                    className="view-toolbar node-locator-form"
+                    onSubmit={event => {
+                      event.preventDefault()
+                      handleLocateNode()
+                    }}
+                  >
+                    <input
+                      className="control-input node-locator-input"
+                      type="search"
+                      value={nodeLocatorInput}
+                      onChange={event => {
+                        setNodeLocatorInput(event.currentTarget.value)
+                        setNodeLocatorError(null)
+                      }}
+                      placeholder="Node ID"
+                      aria-label="Node ID to locate"
+                      disabled={isComputing || !layoutResult}
+                    />
+                    <button
+                      className="node-locator-button"
+                      type="submit"
+                      disabled={
+                        isComputing || !layoutResult || !nodeLocatorInput.trim()
+                      }
+                    >
+                      Go to Node
+                    </button>
+                  </form>
+                  {isComputing ? (
+                    <div className="loading" style={{ height: canvasHeight }}>
+                      <div className="spinner"></div>
+                      <p>Computing layout... ({formatElapsedSeconds(layoutElapsedMs)})</p>
+                      {layoutElapsedMs > 15000 && (
+                        <p className="loading-hint">
+                          Still working - large graphs, or Linear Layout with a
+                          reference path that only covers part of the graph, can
+                          take a while.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="stop-layout-button"
+                        onClick={handleStopLayout}
+                      >
+                        Stop Layout
+                      </button>
+                    </div>
+                  ) : layoutResult ? (
+                    <GraphCanvas
+                      layoutResult={layoutResult}
+                      graph={currentGraph}
+                      width={canvasWidth}
+                      height={canvasHeight}
+                      isDarkMode={isDarkMode}
+                      colorScheme={colorScheme}
+                      colorScale={colorScale}
+                      zoom={zoom}
+                      zoomRequestId={zoomRequestId}
+                      onInternalZoomChange={handleCanvasZoomChange}
+                      focusNodeId={focusNodeId}
+                      focusNodeRequestId={focusNodeRequestId}
+                      contigThickness={contigThickness}
+                      connectorThickness={connectorThickness}
+                      drawLabels={drawLabels}
+                      labelLengthThreshold={labelLengthThreshold}
+                      drawPaths={drawPaths}
+                      linearLayout={appliedLayoutOptions?.linearLayout ?? false}
+                      referencePathName={
+                        appliedLayoutOptions?.referencePathName ?? ''
+                      }
+                      visiblePathIds={visiblePathNameSet}
+                      filterToSelectedPaths={filterToSelectedPaths}
+                      nodeColorOverrides={nodeColorOverrides}
+                      csvColorOverrides={csvColorOverrides}
+                      nodeLabelOverrides={csvLabelOverrides}
+                      nodeCsvMetadata={csvNodeMetadata}
+                      geneTrackAnnotations={showGeneTrack ? activeGeneTrack : NO_GENES}
+                      geneAnnotations={activeGeneTrack}
+                      geneReferencePath={geneReferencePath}
+                      geneTrackSource={geneTrackSource}
+                      selectedGene={selectedGene}
+                      selectedGeneParts={selectedGeneParts}
+                      onSelectGene={handleSelectGene}
+                      onGenePartsChange={handleGenePartsChange}
+                      geneZoomRequestId={geneZoomRequestId}
+                      copyNumberPathNames={copyNumberPathNames}
+                      bubbles={currentBubbles}
+                      highlightedBubble={highlightedBubble}
+                      onHighlightBubble={handleHighlightBubble}
+                      focusBubbleRequestId={focusBubbleRequestId}
+                      highlightedRoute={pickedTraversal?.nodes ?? null}
+                      followedPath={followedPath}
+                      onUseAsStartNode={handleUseAsStartNode}
+                      infoPanelWidth={clampedInfoPanelWidth}
+                      infoPanelMaxWidth={maxInfoPanelWidth}
+                      onInfoPanelWidthChange={setInfoPanelWidth}
+                      figureRef={graphFigureRef}
+                    />
+                  ) : currentGraph ? (
+                    <div className="placeholder" style={{ height: canvasHeight }}>
+                      <div className="placeholder-content">
+                        <p>
+                          This graph has {graphNodeCount.toLocaleString()} nodes,
+                          so it isn't drawn until you ask for it.
+                        </p>
+                        <button
+                          type="button"
+                          className="compute-button graph-layout-compute-button"
+                          onClick={handleComputeLayout}
+                          disabled={!worker}
+                        >
+                          Compute Layout
+                        </button>
+                        {isLargeGraph && (
+                          <p className="placeholder-warning">
+                            This graph has {graphNodeCount.toLocaleString()}{' '}
+                            nodes, more than the{' '}
+                            {LARGE_GRAPH_NODE_WARNING_THRESHOLD.toLocaleString()}{' '}
+                            layout tends to stay comfortable at. Laying it out
+                            may be slow or use a lot of memory - you can still
+                            try it, or use "Download Current Graph" in the File
+                            menu and process it with a desktop tool instead.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="placeholder" style={{ height: canvasHeight }}>
+                      <p>Load a GFA file from the File menu to get started</p>
+                    </div>
+                  )}
+                  {currentGraph && (
+                    <LayoutBar
+                      options={layoutOptions}
+                      onChange={setLayoutOptions}
+                      hasPathsInGraph={hasPathsInGraph}
+                      canOrderByNodeId={hasNumericNodeIds}
+                      paths={currentGraph.paths ?? []}
+                      repeatedPathNames={repeatedPathNames}
+                      needsReferencePath={linearLayoutNeedsReferencePath}
+                    />
+                  )}
+                </div>
+                {currentGraph && (mainView !== 'graph' || structureOpened) && (
+                  <div
+                    className={
+                      mainView === 'graph' ? 'view-column view-hidden' : 'view-column'
+                    }
+                    style={
+                      isBothViews
+                        ? {
+                            width: graphHasInfoPanel
+                              ? canvasWidth
+                              : canvasWidth + SELECTION_INFO_PANEL_GAP + clampedInfoPanelWidth,
+                          }
+                        : undefined
+                    }
+                    onMouseEnter={() => (hoveredViewRef.current = 'structure')}
+                  >
+                    <SyntenyView
+                      graph={currentGraph}
+                      pickedReferencePath={haplotypeReference}
+                      preferredReferencePath={layoutOptions.referencePathName}
+                      genes={activeGeneTrack}
+                      genesReferencePath={geneReferencePath}
+                      geneSource={geneTrackSource}
+                      selectedGene={selectedGene}
+                      selectedGeneParts={selectedGeneParts}
+                      onSelectGene={handleSelectGene}
+                      onGenePartsChange={handleGenePartsChange}
+                      geneZoomRequestId={geneZoomRequestId}
+                      colorScale={colorScale}
+                      isDarkMode={isDarkMode}
+                      width={canvasWidth}
+                      height={canvasHeight}
+                      infoPanelWidth={clampedInfoPanelWidth}
+                      infoPanelMaxWidth={maxInfoPanelWidth}
+                      onInfoPanelWidthChange={setInfoPanelWidth}
+                      showInfoPanel={!isBothViews || !graphHasInfoPanel}
+                      figureRef={structureFigureRef}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <details
+            className="disclosure more-options"
+            open={moreOptionsOpen}
+            onToggle={event => setMoreOptionsOpen(event.currentTarget.open)}
+          >
+            <summary>More options</summary>
+            <section className="visualization-section controls-section">
+              <div
+                className="view-switch"
+                role="tablist"
+                aria-label="Graph controls"
+              >
+                {CONTROL_TABS.map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={controlTab === tab.id ? 'active' : undefined}
+                    onClick={() => setControlTab(tab.id)}
+                    role="tab"
+                    aria-selected={controlTab === tab.id}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Tabs stay mounted and are only hidden, so e.g. the path list
+                  keeps its search text and scroll position between visits. */}
+            <div hidden={controlTab !== 'display'}>
+              <DisplayControls
+                isComputing={isComputing}
+                zoom={displayZoom}
+                onZoomChange={handleControlZoomChange}
+                colorScheme={colorScheme}
+                onColorSchemeChange={setColorScheme}
+                colorScale={colorScale}
+                onColorScaleChange={setColorScale}
+                haplotypeCount={legendWalkIndex?.haplotypes.length ?? 0}
+                noHaplotypesMessage={
+                  currentGraph && legendWalkIndex
+                    ? noHaplotypesMessage(currentGraph, legendWalkIndex)
+                    : null
+                }
+                rgfaMaxRank={currentGraph ? getRGFAMaxRank(currentGraph) : null}
+                geneLegend={geneLegend}
+                isDarkMode={isDarkMode}
+                drawLabels={drawLabels}
+                onDrawLabelsChange={setDrawLabels}
+                hasGeneTrack={activeGeneTrack.length > 0}
+                geneTrackSource={geneTrackSource}
+                showGeneTrack={showGeneTrack}
+                onShowGeneTrackChange={setShowGeneTrack}
+              />
+            </div>
+            <div hidden={controlTab !== 'paths'}>
+              <div className="settings-tab-content">
+                <div className="control-group">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={drawPaths}
+                      onChange={e => setDrawPaths(e.target.checked)}
+                      disabled={isComputing || !hasPathsInGraph}
+                    />{' '}
+                    List Paths{!hasPathsInGraph && ' (no paths present)'}
+                  </label>
+                  <div className="control-hint">
+                    Show the path list. Select paths there to draw overlays.
+                  </div>
+                </div>
+              </div>
+              {drawPaths &&
+                currentGraph?.paths &&
+                currentGraph.paths.length > 0 && (
+                  <PathsLegend
+                    paths={currentGraph.paths}
+                    isDarkMode={isDarkMode}
+                    selectedPathNames={visiblePathNames}
+                    onTogglePath={handleTogglePath}
+                    onSelectAll={handleSelectAllPaths}
+                    onDeselectAll={handleDeselectAllPaths}
+                    filterToSelectedPaths={filterToSelectedPaths}
+                    onFilterToSelectedPathsChange={setFilterToSelectedPaths}
+                    onColorPathNodes={handleColorPathNodes}
+                    onClearNodeColors={handleClearPathNodeColors}
+                    copyNumberPathNames={copyNumberPathNames}
+                    onToggleCopyNumberPath={handleToggleCopyNumberPath}
+                    hasCopyNumberTrack={
+                      !!appliedLayoutOptions?.linearLayout &&
+                      !!appliedLayoutOptions?.referencePathName
+                    }
+                    followedPathName={followedPathName}
+                    followNote={
+                      followedPath?.referencePath
+                        ? `relative to ${followedPath.referencePath}`
+                        : 'relative to each node\'s + strand (no reference)'
+                    }
+                    onFollowPath={setFollowedPathName}
+                  />
+                )}
+            </div>
+            <div hidden={controlTab !== 'bubbles'}>
+              <BubblesPanel
+                bubbles={currentBubbles}
+                graph={currentGraph}
+                isActive={moreOptionsOpen && controlTab === 'bubbles'}
+                isDarkMode={isDarkMode}
+                highlightedBubble={highlightedBubble}
+                onShowBubble={handleShowBubble}
+                pickedReferencePath={haplotypeReference}
+                preferredReferencePath={layoutOptions.referencePathName}
+                pickedTraversalId={pickedTraversal?.id ?? null}
+                onPickTraversal={setPickedTraversal}
+                origin={graphOrigin.lines}
+                onDownload={saveGfaTextAsFile}
+              />
+            </div>
+            <div hidden={controlTab !== 'haplotypes'}>
+              <HaplotypesPanel
+                graph={currentGraph}
+                isActive={moreOptionsOpen && controlTab === 'haplotypes'}
+                referencePath={haplotypeReference}
+                preferredReferencePath={layoutOptions.referencePathName}
+                onReferencePathChange={setHaplotypeReference}
+                origin={graphOrigin.lines}
+                queryHaplotypeGapBp={graphOrigin.haplotypeGapBp ?? null}
+                onDownload={saveGfaTextAsFile}
+              />
+            </div>
+            <div hidden={controlTab !== 'advanced'}>
+              <AdvancedControls
+                options={layoutOptions}
+                onChange={setLayoutOptions}
+                isComputing={isComputing}
+                contigThickness={contigThickness}
+                onContigThicknessChange={setContigThickness}
+                connectorThickness={connectorThickness}
+                onConnectorThicknessChange={setConnectorThickness}
+                labelLengthThreshold={labelLengthThreshold}
+                onLabelLengthThresholdChange={setLabelLengthThreshold}
+              />
+            </div>
+            <div hidden={controlTab !== 'styling'}>
+              <NodeStyleCsvPanel
+                hasGraph={!!currentGraph}
+                onLoadCsv={handleLoadNodeStyleCsv}
+                onClearCsv={handleClearNodeStyleCsv}
+                csvInfo={nodeStyleCsvInfo}
+                onLoadGeneTrackBed={handleLoadGeneTrackBed}
+                onClearGeneTrack={handleClearGeneTrack}
+                geneTrackFileName={geneTrackFileName}
+                geneTrackCount={geneTrackAnnotations.length}
+              />
+            </div>
+            </section>
+          </details>
+        </div>
       </main>
 
       {/* Hidden file input */}
