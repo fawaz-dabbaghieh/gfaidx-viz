@@ -7,9 +7,12 @@ import {
   findHaplotypes,
   matchRow,
   packGenes,
+  pickedStretches,
   ribbonShapes,
   rowsExtent,
   spanCoverage,
+  stretchNodes,
+  stretchPickAt,
   syntenyRows,
 } from './syntenyLayout'
 import { graphFrom, tsv } from './testFixtures'
@@ -84,6 +87,32 @@ describe('syntenyRows', () => {
   })
 })
 
+describe('stretchPickAt', () => {
+  it("finds a clicked block's or stretch's nodes, in each of a structure's haplotypes", async () => {
+    const { walkIndex, blocks, structures, sample } = await setup()
+    const rows = syntenyRows(blocks, walkIndex, structures, new Set())
+    const names = (pick: ReturnType<typeof stretchPickAt>) =>
+      [...stretchNodes(walkIndex, pickedStretches(blocks, walkIndex, pick!))].map(i => walkIndex.nodeNames[i]).sort()
+    const rowOf = (name: string) => rows.find(r => r.kind === 'structure' && sample(structures[r.structure]!) === name)!
+    // INV's inverted block.
+    const inv = rowOf('INV')
+    const inverted = inv.blocks.findIndex(block => block.inverted)
+    expect(names(stretchPickAt(blocks, structures, inv, { kind: 'block', block: inverted }))).toEqual(['n4', 'n5', 'n6'])
+    // PRE's own 200 bp before its first block.
+    const pre = rowOf('PRE')
+    const gap = stretchPickAt(blocks, structures, pre, { kind: 'row', walk: 0, from: 0 })
+    expect(gap).toMatchObject({ kind: 'gap', walk: 0, gap: 0 })
+    expect(names(gap)).toEqual(['p1', 'p2'])
+    // A structure's row stands for all its haplotypes; the reference for none.
+    const same = rowOf('SAME')
+    const pick = stretchPickAt(blocks, structures, same, { kind: 'block', block: 0 })!
+    expect(pickedStretches(blocks, walkIndex, pick).size).toBe(2)
+    expect(stretchPickAt(blocks, structures, rows[0]!, { kind: 'block', block: 0 })).toBeNull()
+    // A whole haplotype: all of its walks.
+    expect(names({ haplotypes: [pre.haplotype], kind: 'whole' })).toEqual(['n1', 'n10', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'p1', 'p2'])
+  })
+})
+
 describe('findHaplotypes', () => {
   it('finds haplotypes by name or path in row order, on their own row or their structure\'s', async () => {
     const { walkIndex, blocks, structures } = await setup()
@@ -99,11 +128,11 @@ describe('findHaplotypes', () => {
     expect(expanded[matchRow(expanded, second)]).toMatchObject({ kind: 'haplotype', haplotype: second.haplotype })
     // Shown by the search: its own row under the collapsed structure, and
     // nothing added for the structure's first haplotype.
-    const shown = syntenyRows(blocks, walkIndex, structures, new Set(), second)
+    const shown = syntenyRows(blocks, walkIndex, structures, new Set(), [second])
     expect(shown).toHaveLength(collapsed.length + 1)
     expect(matchRow(shown, second)).toBe(second.structure + 2)
     expect(shown[second.structure + 2]).toMatchObject({ kind: 'haplotype', haplotype: second.haplotype })
-    expect(syntenyRows(blocks, walkIndex, structures, new Set(), same[0]!)).toHaveLength(collapsed.length)
+    expect(syntenyRows(blocks, walkIndex, structures, new Set(), [same[0]!])).toHaveLength(collapsed.length)
     // Path names count too; the reference is row 0.
     const ref = findHaplotypes(walkIndex, blocks.reference.haplotype, structures, 'ref#0#CHR1')
     expect(ref).toEqual([{ haplotype: blocks.reference.haplotype, structure: -1 }])

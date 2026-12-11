@@ -716,15 +716,19 @@ body:has(.app.dark-mode) {
 
 /* Folded sections (Other settings, Linear options, More options): a plain
    line with a triangle that turns when opened. */
+/* Folded options (More options, Structure options, Linear options, Other
+   settings): a soft button, so they read as clickable. */
 .disclosure > summary,
 .disclosure-toggle {
   display: inline-block;
-  padding: 2px 0;
-  border: none;
-  background: none;
-  color: inherit;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid #c9d8ec;
+  border-radius: 6px;
+  background: #eef3fa;
+  color: #1f4f8a;
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   user-select: none;
   list-style: none;
@@ -739,7 +743,7 @@ body:has(.app.dark-mode) {
   content: '▸';
   display: inline-block;
   width: 1.1em;
-  color: #777;
+  color: inherit;
 }
 
 .disclosure[open] > summary::before,
@@ -749,12 +753,21 @@ body:has(.app.dark-mode) {
 
 .disclosure > summary:hover,
 .disclosure-toggle:hover {
-  color: #0066cc;
+  border-color: #9fbbe0;
+  background: #dfe9f7;
+}
+
+.app.dark-mode .disclosure > summary,
+.app.dark-mode .disclosure-toggle {
+  border-color: #3d4f66;
+  background: #2a3645;
+  color: #cfe0f5;
 }
 
 .app.dark-mode .disclosure > summary:hover,
 .app.dark-mode .disclosure-toggle:hover {
-  color: #7fb2ff;
+  border-color: #56708f;
+  background: #334458;
 }
 
 /* Results page: what was queried, in the header bar. */
@@ -822,6 +835,7 @@ body:has(.app.dark-mode) {
 
 .view-toolbar-end {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   margin-left: auto;
@@ -2405,6 +2419,68 @@ canvas {
   cursor: pointer;
 }
 
+/* Blocks and stretches picked in the Structure view, on top of the panel. */
+.stretch-highlights {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ddd;
+}
+
+.stretch-highlights-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.stretch-highlights-head .link-button {
+  font-size: 12px;
+}
+
+.stretch-highlights ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stretch-highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.stretch-highlights .bubbles-panel-swatch {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.stretch-highlight-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stretch-highlight-remove {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.stretch-highlight-remove:hover {
+  opacity: 1;
+}
+
+.app.dark-mode .stretch-highlights {
+  border-bottom-color: #444;
+}
+
 .selection-info-section {
   margin-top: 10px;
   padding-top: 10px;
@@ -2463,6 +2539,18 @@ canvas {
   width: 100%;
   margin-bottom: 6px;
   padding: 3px 6px;
+}
+
+/* A gene's tick (highlight it) and its name (open it). */
+.gene-list-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.gene-list-item input {
+  flex-shrink: 0;
+  margin: 0 2px;
 }
 
 .gene-list-row {
@@ -2787,6 +2875,51 @@ canvas {
 .synteny-search {
   width: 150px;
   padding: 3px 6px;
+}
+
+/* Find haplotype's + Add, and the haplotypes it kept. */
+.synteny-keep {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.synteny-kept-list {
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.synteny-kept {
+  display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.synteny-kept button {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.synteny-kept button:hover {
+  opacity: 1;
+}
+
+.app.dark-mode .synteny-kept {
+  border-color: #444;
 }
 
 .synteny-search-result {

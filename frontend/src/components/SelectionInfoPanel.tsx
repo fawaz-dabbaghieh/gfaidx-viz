@@ -70,9 +70,25 @@ interface SelectionInfoPanelProps {
   genes?: { gene: GeneRecord; partial: boolean }[]
   // Opens a gene from a node's gene line or the gene list.
   onSelectGene?: (gene: GeneRecord) => void
+  // The highlighted genes, ticked in the gene list; a tick adds or removes
+  // one without opening it.
+  highlightedGenes?: ReadonlySet<GeneRecord>
+  onToggleGene?: (gene: GeneRecord) => void
   // Closes the gene, back to the node it was opened from or the list.
   onCloseGene?: () => void
   onGenePartsChange?: (parts: ReadonlySet<string>) => void
+  // Blocks and stretches picked in the Structure view, listed on top with
+  // their colors, each removable.
+  highlights?: PanelHighlight[]
+  onRemoveHighlight?: (id: string) => void
+  onClearHighlights?: () => void
+}
+
+export interface PanelHighlight {
+  id: string
+  color: string
+  title: string
+  detail: string
 }
 
 // One row per path; the "(N×)" suffix only appears for paths that cross the
@@ -99,6 +115,8 @@ function PathRow({
   )
 }
 
+const NO_GENES: ReadonlySet<GeneRecord> = new Set()
+
 export function SelectionInfoPanel({
   selection,
   width,
@@ -115,6 +133,11 @@ export function SelectionInfoPanel({
   onSelectGene,
   onCloseGene,
   onGenePartsChange,
+  highlights = [],
+  onRemoveHighlight,
+  onClearHighlights,
+  highlightedGenes = NO_GENES,
+  onToggleGene,
 }: SelectionInfoPanelProps) {
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
   // Kept here so it survives opening a gene and coming back.
@@ -160,6 +183,36 @@ export function SelectionInfoPanel({
         }
       />
       <aside className="selection-info-panel" style={{ width, height }}>
+        {highlights.length > 0 && (
+          <div className="stretch-highlights">
+            <div className="stretch-highlights-head">
+              <h5>Highlighted in the graph</h5>
+              <button type="button" className="link-button" onClick={onClearHighlights}>
+                Clear all
+              </button>
+            </div>
+            <ul>
+              {highlights.map(highlight => (
+                <li key={highlight.id}>
+                  <span className="bubbles-panel-swatch" style={{ background: highlight.color }} />
+                  <span className="stretch-highlight-text">
+                    {highlight.title}
+                    <span className="selection-info-subtitle">{highlight.detail}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="stretch-highlight-remove"
+                    aria-label={`Remove ${highlight.title}`}
+                    title="Remove"
+                    onClick={() => onRemoveHighlight?.(highlight.id)}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {!selection && (
           <div className="selection-info-empty">{emptyHint}</div>
         )}
@@ -169,6 +222,8 @@ export function SelectionInfoPanel({
             filter={geneFilter}
             onFilterChange={setGeneFilter}
             onSelect={onSelectGene}
+            highlighted={highlightedGenes}
+            onToggle={onToggleGene}
           />
         )}
 
@@ -460,11 +515,15 @@ function GeneList({
   filter,
   onFilterChange,
   onSelect,
+  highlighted,
+  onToggle,
 }: {
   genes: { gene: GeneRecord; partial: boolean }[]
   filter: string
   onFilterChange: (filter: string) => void
   onSelect: (gene: GeneRecord) => void
+  highlighted: ReadonlySet<GeneRecord>
+  onToggle?: (gene: GeneRecord) => void
 }) {
   const needle = filter.trim().toLowerCase()
   const shown = genes
@@ -481,17 +540,27 @@ function GeneList({
         onChange={event => onFilterChange(event.target.value)}
       />
       {shown.map(({ gene, partial, index }) => (
-        <button
-          key={index}
-          type="button"
-          className="gene-list-row"
-          title={`${gene.chrom}:${gene.start.toLocaleString()}-${gene.end.toLocaleString()}`}
-          onClick={() => onSelect(gene)}
-        >
-          <span className="gene-list-name">{gene.name}</span>
-          {partial && <span className="gene-list-note">partial</span>}
-          {gene.strand && <span className="gene-list-strand">{gene.strand}</span>}
-        </button>
+        <div key={index} className="gene-list-item">
+          {onToggle && (
+            <input
+              type="checkbox"
+              checked={highlighted.has(gene)}
+              onChange={() => onToggle(gene)}
+              aria-label={`Highlight ${gene.name}`}
+              title="Highlight"
+            />
+          )}
+          <button
+            type="button"
+            className="gene-list-row"
+            title={`${gene.chrom}:${gene.start.toLocaleString()}-${gene.end.toLocaleString()}`}
+            onClick={() => onSelect(gene)}
+          >
+            <span className="gene-list-name">{gene.name}</span>
+            {partial && <span className="gene-list-note">partial</span>}
+            {gene.strand && <span className="gene-list-strand">{gene.strand}</span>}
+          </button>
+        </div>
       ))}
       {shown.length === 0 && (
         <div className="selection-info-subtitle">No gene matches.</div>
@@ -602,7 +671,8 @@ function GeneDetails({
 }
 
 // Ticks for the whole gene or any of its exons and introns; the ticked ones
-// are outlined in both views over exactly their bases, and zoomed to (App).
+// are outlined in both views over exactly their bases, and the graph zooms
+// to them (App).
 function GenePartPicker({
   parts,
   selected,

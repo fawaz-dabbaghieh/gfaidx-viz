@@ -4,12 +4,14 @@
 // is under the mouse from the same geometry.
 
 import type { Rgb } from './colorRamp'
-import type { FigureTheme } from './figureExport'
+import type { FigureLegend, FigureTheme } from './figureExport'
 import { GENE_MINUS_COLOR, GENE_PLUS_COLOR } from './geneNodes'
 import type { GeneRecord } from './geneTrackBed'
 import type { RowBlock, SyntenyBlocks } from './syntenyBlocks'
 import {
   type GeneLanes,
+  type PickedStretch,
+  type StructureHighlight,
   type SyntenyRow,
   blockRowSpan,
   blockX,
@@ -17,6 +19,30 @@ import {
 } from './syntenyLayout'
 
 export const LABEL_WIDTH = 220
+// Blocks or stretches clicked in the Structure view, each outlined there and
+// highlighted on its nodes in the graph in its own color (none amber, the
+// gene highlight's).
+export const STRETCH_PICK_COLORS = [
+  { light: '#db2777', dark: '#f472b6' },
+  { light: '#0284c7', dark: '#38bdf8' },
+  { light: '#16a34a', dark: '#4ade80' },
+  { light: '#7c3aed', dark: '#a78bfa' },
+  { light: '#dc2626', dark: '#f87171' },
+]
+export const stretchPickColor = (color: number, isDarkMode: boolean) =>
+  STRETCH_PICK_COLORS[color % STRETCH_PICK_COLORS.length]![isDarkMode ? 'dark' : 'light']
+
+// The highlights as a figure legend.
+export function highlightLegend(highlights: StructureHighlight[], isDarkMode: boolean): FigureLegend {
+  return {
+    kind: 'keys',
+    title: 'Highlighted',
+    keys: highlights.map(highlight => ({
+      color: stretchPickColor(highlight.color, isDarkMode),
+      label: `${highlight.title} (${highlight.detail})`,
+    })),
+  }
+}
 const AXIS_HEIGHT = 24
 const GENE_LABEL_HEIGHT = 11
 const GENE_GLYPH_HEIGHT = 12
@@ -41,10 +67,13 @@ export interface SyntenyScene {
   // Rows with a haplotype found by name, and the one the search is on (-1:
   // none).
   found?: { rows: ReadonlySet<number>; current: number } | null
-  // The gene open in the info panel, and the reference intervals of its
-  // ticked parts, highlighted until unticked.
-  selectedGene?: GeneRecord | null
+  // The highlighted genes (and the one open in the info panel), and the
+  // reference intervals of their highlighted parts.
+  selectedGenes?: ReadonlySet<GeneRecord>
   picked?: [number, number][] | null
+  // Clicked blocks or stretches outside blocks, each per haplotype, in the
+  // order picked.
+  highlights?: { color: string; stretches: ReadonlyMap<number, readonly PickedStretch[]> }[]
 }
 
 export interface SyntenyViewport {
@@ -263,6 +292,35 @@ function drawHighlight(
 
 // A band behind row r from x1 to x2 if it has a haplotype found by name,
 // stronger (and outlined, if `outline`) for the one the search is on.
+// A picked (or hovered) block or stretch outside blocks, outlined: a block on
+// its side of the line, a stretch around the line, a whole walk around all
+// of it.
+function drawStretch(
+  ctx: CanvasRenderingContext2D,
+  viewport: SyntenyViewport,
+  row: SyntenyRow,
+  lineY: number,
+  stretch: PickedStretch,
+  color: string,
+  layer = 0,
+) {
+  const offset = row.shift + row.walkStarts[stretch.walk]!
+  const x1 = toX(viewport, offset + stretch.from)
+  const x2 = toX(viewport, offset + stretch.to)
+  const top = stretch.whole
+    ? lineY - BAND
+    : stretch.inverted === null
+      ? lineY - 4
+      : stretch.inverted
+        ? lineY
+        : lineY - BAND
+  const height = stretch.whole ? 2 * BAND : stretch.inverted === null ? 8 : BAND
+  const pad = 1 + 3 * layer
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2.5
+  ctx.strokeRect(x1 - pad, top - pad, Math.max(2, x2 - x1) + 2 * pad, height + 2 * pad)
+}
+
 function drawFoundBand(
   ctx: CanvasRenderingContext2D,
   scene: SyntenyScene,
@@ -385,7 +443,7 @@ function drawGenes(
       if (right < LABEL_WIDTH || left > viewport.width) continue
       const width = Math.max(1, right - left)
       const hovered =
-        (viewport.hover?.kind === 'gene' && viewport.hover.gene === gene) || scene.selectedGene === gene
+        (viewport.hover?.kind === 'gene' && viewport.hover.gene === gene) || scene.selectedGenes?.has(gene)
       const color = hovered ? '#f0a500' : gene.strand === '-' ? GENE_MINUS_COLOR : GENE_PLUS_COLOR
       ctx.fillStyle = color
       if (gene.exons && width >= 6) {
@@ -499,6 +557,19 @@ export function drawSynteny(
       drawHighlight(ctx, scene, viewport, scene.rows[r]!, rowLineY(scene, viewport, r), span)
     }
   }
+  for (let r = first; r <= last; r++) {
+    const row = scene.rows[r]!
+    // A later pick over an earlier one on this row is outlined around it.
+    const drawn: [number, number][] = []
+    for (const { color, stretches } of scene.highlights ?? []) {
+      for (const stretch of stretches.get(row.haplotype) ?? []) {
+        const span: [number, number] = [stretch.walk * 1e12 + stretch.from, stretch.walk * 1e12 + stretch.to]
+        const layer = drawn.filter(([from, to]) => from < span[1] && to > span[0]).length
+        drawStretch(ctx, viewport, row, rowLineY(scene, viewport, r), stretch, color, layer)
+        drawn.push(span)
+      }
+    }
+  }
   ctx.restore()
   ctx.fillStyle = colors.background
   ctx.fillRect(0, bottom, LABEL_WIDTH, viewport.height - bottom)
@@ -542,8 +613,17 @@ export function drawSynteny(
   ctx.fillStyle = colors.headerRule
   ctx.fillRect(0, bottom + 2, viewport.width, 1)
 
-  // The hovered block, outlined.
+  // The hovered block or stretch outside blocks, outlined.
   const hover = viewport.hover
+  if (hover?.kind === 'row' && hover.row > 0) {
+    const y = rowLineY(scene, viewport, hover.row)
+    if (y > bottom) {
+      const row = scene.rows[hover.row]!
+      const offset = row.walkStarts[hover.walk]!
+      const stretch = { walk: hover.walk, from: hover.from - offset, to: hover.to - offset, inverted: null }
+      drawStretch(ctx, viewport, row, y, stretch, colors.hover)
+    }
+  }
   if (hover?.kind === 'block') {
     const row = scene.rows[hover.row]!
     const block = row.blocks[hover.block]!

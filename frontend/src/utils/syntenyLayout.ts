@@ -95,14 +95,14 @@ function haplotypeRowGeometry(
 }
 
 // The reference, then the structures in order, each expanded one followed by
-// its other haplotypes, and a collapsed one by the `shown` haplotype (the one
-// a search is on) if it is in it.
+// its other haplotypes, and a collapsed one by the `shown` haplotypes in it
+// (the one a search is on, and those kept from earlier searches).
 export function syntenyRows(
   blocks: SyntenyBlocks,
   walkIndex: WalkIndex,
   structures: SyntenyStructure[],
   expanded: ReadonlySet<number>,
-  shown: HaplotypeMatch | null = null,
+  shown: readonly HaplotypeMatch[] = [],
 ): SyntenyRow[] {
   const rows: SyntenyRow[] = [
     {
@@ -126,8 +126,13 @@ export function syntenyRows(
       for (const haplotype of rest) {
         rows.push(haplotypeRowGeometry(blocks, walkIndex, haplotype, 'haplotype', s, 1))
       }
-    } else if (shown?.structure === s && shown.haplotype !== first) {
-      rows.push(haplotypeRowGeometry(blocks, walkIndex, shown.haplotype, 'haplotype', s, 1))
+    } else {
+      const listed = new Set([first])
+      for (const { haplotype, structure: of } of shown) {
+        if (of !== s || listed.has(haplotype)) continue
+        listed.add(haplotype)
+        rows.push(haplotypeRowGeometry(blocks, walkIndex, haplotype, 'haplotype', s, 1))
+      }
     }
   })
   return rows
@@ -300,4 +305,130 @@ export function packGenes(
     }
   }
   return { lanes, hidden }
+}
+
+// A block, or a stretch of a walk outside blocks (the gap-th of walk `walk`,
+// counting from the walk's start), clicked in a row: in each of `haplotypes`,
+// all of a structure's or one listed haplotype. A structure's haplotypes have
+// the same blocks in the same walks and order, so the k-th block of one is
+// the k-th of all. Or a whole haplotype, kept from Find haplotype.
+export type StretchPick = { haplotypes: number[] } & (
+  | { kind: 'block'; block: number }
+  | { kind: 'gap'; walk: number; gap: number }
+  | { kind: 'whole' }
+)
+
+// A pick highlighted in the graph, as kept by App: its nodes (segment
+// indices), its color (an index into STRETCH_PICK_COLORS) and, for the info
+// panel's list and figure legends, what it is and whose.
+export interface StructureHighlight {
+  id: string
+  pick: StretchPick
+  color: number
+  // Each haplotype's stretches, and their nodes (segment indices), followed
+  // in the graph (see followPath).
+  stretches: ReadonlyMap<number, PickedStretch[]>
+  nodes: ReadonlySet<number>
+  title: string
+  detail: string
+  // For the graph's node hover, e.g. "NA19700#2's structure (×243)".
+  follower: string
+}
+
+// A haplotype's picked stretch: bp from and to along its walk; whether it is
+// an inverted block, or null outside blocks or for a whole walk (`whole`).
+export interface PickedStretch {
+  walk: number
+  from: number
+  to: number
+  inverted: boolean | null
+  whole?: boolean
+}
+
+// The pick for a click on a block or a stretch outside blocks of a row; null
+// on the reference.
+export function stretchPickAt(
+  blocks: SyntenyBlocks,
+  structures: SyntenyStructure[],
+  row: SyntenyRow,
+  hit: { kind: 'block'; block: number } | { kind: 'row'; walk: number; from: number },
+): StretchPick | null {
+  if (row.kind === 'reference') return null
+  const haplotypes = row.kind === 'structure' ? structures[row.structure]!.haplotypes : [row.haplotype]
+  if (hit.kind === 'block') return { haplotypes, kind: 'block', block: hit.block }
+  // Blocks of the walk that end before the stretch starts.
+  const from = hit.from - row.walkStarts[hit.walk]!
+  let gap = 0
+  for (const block of row.blocks) {
+    if (blocks.walk[block.index] === hit.walk && blocks.hapEnd[block.index]! <= from + 0.5) gap++
+  }
+  return { haplotypes, kind: 'gap', walk: hit.walk, gap }
+}
+
+export function pickedStretches(
+  blocks: SyntenyBlocks,
+  walkIndex: WalkIndex,
+  pick: StretchPick,
+): Map<number, PickedStretch[]> {
+  const stretches = new Map<number, PickedStretch[]>()
+  for (const h of pick.haplotypes) {
+    const first = blocks.haplotypeOffsets[h]!
+    const end = blocks.haplotypeOffsets[h + 1]!
+    if (pick.kind === 'whole') {
+      const walks = walkIndex.haplotypes[h]?.walks ?? []
+      stretches.set(
+        h,
+        walks.map((walk, w) => ({ walk: w, from: 0, to: walk.seqLen, inverted: null, whole: true })),
+      )
+      continue
+    }
+    if (pick.kind === 'block') {
+      const i = first + pick.block
+      if (i >= end) continue
+      stretches.set(h, [
+        {
+          walk: blocks.walk[i]!,
+          from: blocks.hapStart[i]!,
+          to: blocks.hapEnd[i]!,
+          inverted: blocks.inverted[i] === 1,
+        },
+      ])
+      continue
+    }
+    const walk = walkIndex.haplotypes[h]!.walks[pick.walk]
+    if (!walk) continue
+    const inWalk: number[] = []
+    for (let i = first; i < end; i++) if (blocks.walk[i] === pick.walk) inWalk.push(i)
+    if (pick.gap > inWalk.length) continue
+    stretches.set(h, [
+      {
+        walk: pick.walk,
+        from: pick.gap === 0 ? 0 : blocks.hapEnd[inWalk[pick.gap - 1]!]!,
+        to: pick.gap === inWalk.length ? walk.seqLen : blocks.hapStart[inWalk[pick.gap]!]!,
+        inverted: null,
+      },
+    ])
+  }
+  return stretches
+}
+
+// The nodes (segment indices) the stretches pass.
+export function stretchNodes(
+  walkIndex: WalkIndex,
+  stretches: ReadonlyMap<number, readonly PickedStretch[]>,
+): Set<number> {
+  const nodes = new Set<number>()
+  stretches.forEach((list, h) => {
+    for (const stretch of list) {
+      const walk = walkIndex.haplotypes[h]!.walks[stretch.walk]!
+      let position = 0
+      for (let k = 0; k < walk.nodes.length && position < stretch.to; k++) {
+        const node = walk.nodes[k]!
+        const next = position + walkIndex.nodeLen[node]!
+        if (next > stretch.from) nodes.add(node)
+        position = next
+      }
+    }
+  })
+  return nodes
 }

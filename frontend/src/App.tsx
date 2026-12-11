@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { GraphCanvas } from './components/GraphCanvas'
 import { SyntenyView } from './components/SyntenyView'
+import type { StructureHighlight } from './utils/syntenyLayout'
 import { LengthDistribution } from './components/LengthDistribution'
 import { DisplayControls } from './components/DisplayControls'
 import { AdvancedControls } from './components/AdvancedControls'
@@ -29,7 +30,14 @@ import {
   type BubbleSet,
 } from './utils/bubbleGun'
 import { releaseHalSyntenyWorker } from './utils/halSynteny'
-import { cutOffSummary, geneGradient, geneInGraph, getGeneNodeMap } from './utils/geneNodes'
+import {
+  type GeneHighlight,
+  type GeneZoomRequest,
+  cutOffSummary,
+  geneGradient,
+  geneInGraph,
+  getGeneNodeMap,
+} from './utils/geneNodes'
 import { type FigureFormat, type FigureHandle, type FigureLegend } from './utils/figureExport'
 import { HAPLOTYPE_SHARING_GRADIENT } from './utils/haplotypeSharingColor'
 import {
@@ -39,7 +47,7 @@ import {
 } from './utils/colorScales'
 import { RGFA_REFERENCE_COLOR, getRGFAMaxRank, rgfaRankGradient } from './utils/rgfaRank'
 import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
-import { followPath } from './utils/followPath'
+import { type FollowTarget, followPaths } from './utils/followPath'
 import { parseGFA } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
 import {
@@ -191,7 +199,6 @@ const INT32_MAX = 2_147_483_647
 // A fixed empty list for a hidden gene track, so the memoized canvas isn't
 // handed a new array (and re-rendered) on every App render.
 const NO_GENES: GeneRecord[] = []
-const NO_GENE_PARTS: ReadonlySet<string> = new Set()
 const WHOLE_GENE: ReadonlySet<string> = new Set(['gene'])
 
 // Where the current graph came from: "key: value" lines for the download
@@ -1602,43 +1609,126 @@ function App({ worker, onStopLayout }: AppProps) {
       ? `${BUILT_IN_GENE_SOURCE}, ${builtInGeneAssembly}`
       : null
 
-  // The gene open in the info panel, and which of it is highlighted ('gene',
-  // or exon and intron keys like 'exon:3'): one selection for the Graph and
-  // Structure views, so either shows what was picked in the other. A newly
-  // opened gene is highlighted whole; a new graph or gene set closes it.
-  // Opening a gene or ticking parts zooms both views to them.
+  // The gene open in the info panel, and the genes highlighted, each with
+  // which of it: one selection for the Graph and Structure views, so either
+  // shows what was picked in the other. Clicking a gene in a view highlights
+  // it alone and opens it; ⌘/Ctrl/Shift+click adds or removes it. The gene
+  // list's ticks add or remove genes, and opening one from the list keeps the
+  // others. Picks zoom the graph, to the opened gene's parts or, for a tick,
+  // to all the genes (the Structure view stays put, so all its structures
+  // stay in sight). A new graph or gene set drops them.
   const [selectedGene, setSelectedGene] = useState<GeneRecord | null>(null)
-  const [selectedGeneParts, setSelectedGeneParts] =
-    useState<ReadonlySet<string>>(NO_GENE_PARTS)
-  const [geneZoomRequestId, setGeneZoomRequestId] = useState(0)
-  const handleSelectGene = useCallback((gene: GeneRecord | null) => {
-    setSelectedGene(gene)
-    setSelectedGeneParts(gene ? WHOLE_GENE : NO_GENE_PARTS)
-    if (gene) setGeneZoomRequestId(id => id + 1)
-  }, [])
-  const handleGenePartsChange = useCallback((parts: ReadonlySet<string>) => {
-    setSelectedGeneParts(parts)
-    if (parts.size > 0) setGeneZoomRequestId(id => id + 1)
-  }, [])
+  const [geneHighlights, setGeneHighlights] = useState<GeneHighlight[]>([])
+  const [geneZoomRequest, setGeneZoomRequest] = useState<GeneZoomRequest>({
+    id: 0,
+    gene: null,
+  })
+  const zoomToGenes = useCallback(
+    (gene: GeneRecord | null) =>
+      setGeneZoomRequest(current => ({ id: current.id + 1, gene })),
+    [],
+  )
+  const handleSelectGene = useCallback(
+    (gene: GeneRecord | null, alone = false) => {
+      setSelectedGene(gene)
+      if (!gene) return
+      setGeneHighlights(current =>
+        alone
+          ? [{ gene, parts: WHOLE_GENE }]
+          : current.some(highlight => highlight.gene === gene)
+            ? current
+            : [...current, { gene, parts: WHOLE_GENE }],
+      )
+      zoomToGenes(gene)
+    },
+    [zoomToGenes],
+  )
+  const handleToggleGene = useCallback(
+    (gene: GeneRecord) => {
+      if (geneHighlights.some(highlight => highlight.gene === gene)) {
+        setGeneHighlights(geneHighlights.filter(highlight => highlight.gene !== gene))
+      } else {
+        setGeneHighlights([...geneHighlights, { gene, parts: WHOLE_GENE }])
+        zoomToGenes(null)
+      }
+    },
+    [geneHighlights, zoomToGenes],
+  )
+  const handleGenePartsChange = useCallback(
+    (parts: ReadonlySet<string>) => {
+      if (!selectedGene) return
+      const others = geneHighlights.filter(highlight => highlight.gene !== selectedGene)
+      if (parts.size === 0) {
+        setGeneHighlights(others)
+        return
+      }
+      setGeneHighlights(
+        others.length === geneHighlights.length
+          ? [...geneHighlights, { gene: selectedGene, parts }]
+          : geneHighlights.map(highlight =>
+              highlight.gene === selectedGene ? { gene: selectedGene, parts } : highlight,
+            ),
+      )
+      zoomToGenes(selectedGene)
+    },
+    [geneHighlights, selectedGene, zoomToGenes],
+  )
   useEffect(() => {
     setSelectedGene(null)
-    setSelectedGeneParts(NO_GENE_PARTS)
+    setGeneHighlights([])
   }, [currentGraph, activeGeneTrack])
 
-  // Which way the followed path walks each node, relative to the same
-  // reference as the Structure view's.
-  const followedPath = useMemo(
-    () =>
-      currentGraph && followedPathName
-        ? followPath(
-            currentGraph,
-            followedPathName,
-            haplotypeReference,
-            layoutOptions.referencePathName,
-          )
-        : null,
-    [currentGraph, followedPathName, haplotypeReference, layoutOptions.referencePathName],
+  // Blocks or stretches clicked in the Structure view, highlighted in both
+  // views; the graph fits them all in view when one is picked or added.
+  const [structureHighlights, setStructureHighlights] =
+    useState<StructureHighlight[]>([])
+  const [structureHighlightsRequestId, setStructureHighlightsRequestId] = useState(0)
+  const handleStructureHighlightsChange = useCallback(
+    (highlights: StructureHighlight[], zoom: boolean) => {
+      setStructureHighlights(highlights)
+      if (zoom) setStructureHighlightsRequestId(id => id + 1)
+    },
+    [],
   )
+  useEffect(() => {
+    setStructureHighlights([])
+  }, [currentGraph])
+
+  // A click on empty space in either view drops every highlight and closes
+  // the gene.
+  const handleClearHighlights = useCallback(() => {
+    setSelectedGene(null)
+    setGeneHighlights([])
+    setStructureHighlights([])
+  }, [])
+
+  // Which way the followed path (Paths tab) and the stretches highlighted
+  // from the Structure view walk each node, relative to the same reference as
+  // the Structure view's.
+  const followedPath = useMemo(() => {
+    if (!currentGraph) return null
+    const targets: FollowTarget[] = [
+      ...(followedPathName ? [{ pathName: followedPathName }] : []),
+      ...structureHighlights.map(({ follower, stretches }) => ({
+        label: follower,
+        stretches,
+      })),
+    ]
+    return targets.length > 0
+      ? followPaths(
+          currentGraph,
+          targets,
+          haplotypeReference,
+          layoutOptions.referencePathName,
+        )
+      : null
+  }, [
+    currentGraph,
+    followedPathName,
+    structureHighlights,
+    haplotypeReference,
+    layoutOptions.referencePathName,
+  ])
 
   // Genes are shown as soon as they are known: once per graph and gene set
   // (a new graph, the built-in genes arriving, a BED loaded), the Genes color
@@ -2527,10 +2617,15 @@ function App({ worker, onStopLayout }: AppProps) {
                       geneReferencePath={geneReferencePath}
                       geneTrackSource={geneTrackSource}
                       selectedGene={selectedGene}
-                      selectedGeneParts={selectedGeneParts}
+                      geneHighlights={geneHighlights}
                       onSelectGene={handleSelectGene}
+                      onToggleGene={handleToggleGene}
                       onGenePartsChange={handleGenePartsChange}
-                      geneZoomRequestId={geneZoomRequestId}
+                      geneZoomRequest={geneZoomRequest}
+                      onClearHighlights={handleClearHighlights}
+                      stretchHighlights={structureHighlights}
+                      stretchHighlightsRequestId={structureHighlightsRequestId}
+                      onStretchHighlightsChange={handleStructureHighlightsChange}
                       copyNumberPathNames={copyNumberPathNames}
                       bubbles={currentBubbles}
                       highlightedBubble={highlightedBubble}
@@ -2613,10 +2708,11 @@ function App({ worker, onStopLayout }: AppProps) {
                       genesReferencePath={geneReferencePath}
                       geneSource={geneTrackSource}
                       selectedGene={selectedGene}
-                      selectedGeneParts={selectedGeneParts}
+                      geneHighlights={geneHighlights}
                       onSelectGene={handleSelectGene}
+                      onToggleGene={handleToggleGene}
                       onGenePartsChange={handleGenePartsChange}
-                      geneZoomRequestId={geneZoomRequestId}
+                      onClearHighlights={handleClearHighlights}
                       colorScale={colorScale}
                       isDarkMode={isDarkMode}
                       width={canvasWidth}
@@ -2625,6 +2721,8 @@ function App({ worker, onStopLayout }: AppProps) {
                       infoPanelMaxWidth={maxInfoPanelWidth}
                       onInfoPanelWidthChange={setInfoPanelWidth}
                       showInfoPanel={!isBothViews || !graphHasInfoPanel}
+                      highlights={structureHighlights}
+                      onHighlightsChange={handleStructureHighlightsChange}
                       figureRef={structureFigureRef}
                     />
                   </div>

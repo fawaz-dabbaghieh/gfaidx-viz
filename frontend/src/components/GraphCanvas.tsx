@@ -53,17 +53,22 @@ import {
   GENE_MINUS_COLOR,
   GENE_PLUS_COLOR,
   type GeneDescription,
+  type GeneHighlight,
+  type GeneZoomRequest,
   NOT_IN_GENE_COLOR,
   describeGenesAtNode,
   geneColorAt,
+  geneHighlightIntervals,
   getGeneNodeMap,
   listGenes,
   nodeCoordinate,
+  nodesInIntervals,
   selectedGeneDetails,
-  selectedGeneIntervals,
 } from '../utils/geneNodes'
 import { type ColorScaleName, DEFAULT_COLOR_SCALE } from '../utils/colorScales'
 import { getSegmentIndex } from '../utils/segments'
+import { highlightLegend, stretchPickColor } from '../utils/syntenyDraw'
+import type { StructureHighlight } from '../utils/syntenyLayout'
 import {
   type FollowedPath,
   WALKS_AGAINST,
@@ -326,16 +331,26 @@ interface GraphCanvasProps {
   // Where the genes come from (a BED file name or the built-in set), shown
   // in the info panel for a clicked gene.
   geneTrackSource?: string | null
-  // The gene open in the info panel and which of it to highlight: 'gene',
-  // or exon and intron keys ('exon:3'). Kept by App, so the Structure view
-  // shows the same.
+  // The gene open in the info panel, and the genes highlighted with which
+  // of each. Kept by App, so the Structure view shows the same. A gene
+  // track click opens a gene alone (`alone`), ⌘/Ctrl/Shift+click adds or
+  // removes it; the gene list opens one beside the others.
   selectedGene?: GeneRecord | null
-  selectedGeneParts?: ReadonlySet<string>
-  onSelectGene?: (gene: GeneRecord | null) => void
+  geneHighlights?: GeneHighlight[]
+  onSelectGene?: (gene: GeneRecord | null, alone?: boolean) => void
+  onToggleGene?: (gene: GeneRecord) => void
   onGenePartsChange?: (parts: ReadonlySet<string>) => void
-  // Bumped when the gene or its parts are picked (here or in the Structure
-  // view), to zoom to them.
-  geneZoomRequestId?: number
+  // Changed when genes are picked (here or in the Structure view), to zoom
+  // to them.
+  geneZoomRequest?: GeneZoomRequest
+  // A click on empty canvas drops every highlight (App).
+  onClearHighlights?: () => void
+  // Blocks or stretches clicked in the Structure view: their nodes get a
+  // halo in each one's color, all fitted in view when the request id
+  // changes. Listed in the info panel, which can remove them.
+  stretchHighlights?: StructureHighlight[]
+  stretchHighlightsRequestId?: number
+  onStretchHighlightsChange?: (highlights: StructureHighlight[], zoom: boolean) => void
   // Feature C (copy-number track): names of paths the user has toggled on in
   // the Paths legend, each drawn as its own colored line.
   copyNumberPathNames?: string[]
@@ -391,6 +406,9 @@ interface FigureTarget {
   x: number
   y: number
 }
+const NO_STRETCH_HIGHLIGHTS: StructureHighlight[] = []
+const NO_GENE_HIGHLIGHTS: GeneHighlight[] = []
+const NO_GENE_ZOOM: GeneZoomRequest = { id: 0, gene: null }
 const NO_GENE_PARTS: ReadonlySet<string> = new Set()
 // While a gene's parts are picked, everything else fades toward the
 // background: nodes by this much, opaque, so a node's pieces don't darken
@@ -618,10 +636,15 @@ function GraphCanvasComponent({
   geneReferencePath = '',
   geneTrackSource = null,
   selectedGene = null,
-  selectedGeneParts = NO_GENE_PARTS,
+  geneHighlights = NO_GENE_HIGHLIGHTS,
   onSelectGene,
+  onToggleGene,
   onGenePartsChange,
-  geneZoomRequestId = 0,
+  geneZoomRequest = NO_GENE_ZOOM,
+  onClearHighlights,
+  stretchHighlights = NO_STRETCH_HIGHLIGHTS,
+  stretchHighlightsRequestId = 0,
+  onStretchHighlightsChange,
   copyNumberPathNames,
   bubbles = null,
   highlightedBubble = null,
@@ -1266,6 +1289,20 @@ function GraphCanvasComponent({
     setSelectedEdgeKey(null)
   }, [visibleDisplayGraphTopology])
 
+  // Per node in Structure view highlights, their colors in the order picked.
+  const stretchRings = useMemo(() => {
+    if (stretchHighlights.length === 0) return null
+    const rings = new Map<number, number[]>()
+    for (const highlight of stretchHighlights) {
+      highlight.nodes.forEach(node => {
+        const colors = rings.get(node)
+        if (colors) colors.push(highlight.color)
+        else rings.set(node, [highlight.color])
+      })
+    }
+    return rings
+  }, [stretchHighlights])
+
   // The highlighted bubble's nodes, its two ends and a picked traversal's
   // route drawn apart from the rest.
   const highlightedBubbleRoles = useMemo(() => {
@@ -1321,19 +1358,12 @@ function GraphCanvasComponent({
   // Nodes in genes are drawn in color along their length.
   const geneDrawMap = colorScheme === 'genes' ? geneMap : null
 
-  // The selected gene's picked parts: the nodes they touch, and whether a
-  // point along a node is in them, so exactly those bases are outlined.
+  // The highlighted genes' parts: the nodes they touch, and whether a point
+  // along a node is in them, so exactly those bases are outlined.
   const genePick = useMemo(() => {
-    if (!selectedGene || !geneMap || selectedGeneParts.size === 0) return null
-    const intervals = selectedGeneIntervals(selectedGene, selectedGeneParts)
-    const nodes = new Set<number>()
-    geneMap.refStart.forEach((start, node) => {
-      if (start < 0) return
-      const end = start + geneMap.nodeLength[node]!
-      if (intervals.some(([from, to]) => from < end && to > start)) {
-        nodes.add(node)
-      }
-    })
+    if (!geneMap || geneHighlights.length === 0) return null
+    const intervals = geneHighlightIntervals(geneHighlights)
+    const nodes = nodesInIntervals(geneMap, intervals)
     const covers = (node: number, forwardFraction: number) => {
       const coordinate = nodeCoordinate(geneMap, node, forwardFraction)
       return (
@@ -1342,7 +1372,17 @@ function GraphCanvasComponent({
       )
     }
     return { nodes, covers }
-  }, [geneMap, selectedGene, selectedGeneParts])
+  }, [geneMap, geneHighlights])
+  const highlightedGenes = useMemo(
+    () => new Set(geneHighlights.map(highlight => highlight.gene)),
+    [geneHighlights],
+  )
+  const selectedGeneParts = useMemo(
+    () =>
+      geneHighlights.find(highlight => highlight.gene === selectedGene)?.parts ??
+      NO_GENE_PARTS,
+    [geneHighlights, selectedGene],
+  )
 
   // Colors depend on graph data and user settings, not the viewport. Cache
   // them so wheel/pan redraws only perform a map lookup per visible node.
@@ -2437,6 +2477,33 @@ function GraphCanvasComponent({
         ctx.fillText(csvLabel ?? node.name, midPoint.x, midPoint.y - 5)
       }
     }
+    // Structure view highlights: one halo per highlight a node is in, the
+    // first picked outermost. Drawn before any node, a ring at a time across
+    // all nodes, so each stays visible along a run of short nodes.
+    if (stretchRings) {
+      const ringed = displayGraph.nodes.flatMap(displayNode => {
+        const rings = stretchRings.get(indexByName.get(displayNode.node.name) ?? -1)
+        const bounds = nodeBoundsByKey.get(displayNode.key)
+        return rings && displayNode.segments.length > 0 && !(bounds && !isBoundsVisible(bounds))
+          ? [{ points: displayNode.segments.map(segment => transformPoint(segment.x, segment.y)), rings }]
+          : []
+      })
+      const depth = ringed.reduce((most, { rings }) => Math.max(most, rings.length), 0)
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      for (let ring = depth - 1; ring >= 0; ring--) {
+        ctx.lineWidth = contigThickness + 6 + 6 * ring
+        for (const { points, rings } of ringed) {
+          const color = rings[rings.length - 1 - ring]
+          if (color === undefined) continue
+          ctx.strokeStyle = stretchPickColor(color, isDarkMode)
+          ctx.beginPath()
+          points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+          ctx.stroke()
+        }
+      }
+    }
+
     // A picked gene's nodes and a followed path's go last, so faded
     // neighbours don't cover their ends.
     const inFront = (name: string) => isPickedName(name) || isFollowedName(name)
@@ -2611,7 +2678,9 @@ function GraphCanvasComponent({
             const glyphMiddle = glyphTop + GENE_GLYPH_HEIGHT / 2
             const boxWidth = Math.max(right - left, 1)
             const isHoveredGene =
-              hoveredGene?.gene === gene || selectedGene === gene
+              hoveredGene?.gene === gene ||
+              selectedGene === gene ||
+              highlightedGenes.has(gene)
             const geneColor = isHoveredGene
               ? '#f0a500'
               : gene.strand === '-'
@@ -2940,6 +3009,7 @@ function GraphCanvasComponent({
     selectedNode,
     selectedEdgeKey,
     highlightedBubbleRoles,
+    stretchRings,
     isDarkMode,
     colorScale,
     getNodeColor,
@@ -2966,6 +3036,7 @@ function GraphCanvasComponent({
     geneTrackLanes,
     hoveredGene,
     selectedGene,
+    highlightedGenes,
     copyNumberTracks,
     getPathColor,
   ])
@@ -3173,7 +3244,11 @@ function GraphCanvasComponent({
         // early also keeps a gene click from starting a pan, since the track
         // sits over the same canvas.
         if (hoveredGene) {
-          onSelectGene?.(hoveredGene.gene)
+          if (e.metaKey || e.ctrlKey || e.shiftKey) {
+            onToggleGene?.(hoveredGene.gene)
+            return
+          }
+          onSelectGene?.(hoveredGene.gene, true)
           setSelectedNode(null)
           setSelectedEdgeKey(null)
           return
@@ -3193,7 +3268,7 @@ function GraphCanvasComponent({
         }
       }
     },
-    [hoveredNode, hoveredGene, onSelectGene],
+    [hoveredNode, hoveredGene, onSelectGene, onToggleGene],
   )
 
   // Handle mouse move
@@ -3645,16 +3720,26 @@ function GraphCanvasComponent({
           hoveredEdge !== null ? displayGraph.edges[hoveredEdge] : undefined
         setSelectedEdgeKey(clickedEdge?.key ?? null)
         setSelectedNode(null)
-        // An open gene stays through a click on empty canvas.
+        // Empty canvas also drops the highlights (unless adding to them).
         if (clickedEdge) onSelectGene?.(null)
-        if (!clickedEdge) onHighlightBubble?.(null)
+        else {
+          onHighlightBubble?.(null)
+          if (!(e.metaKey || e.ctrlKey || e.shiftKey)) onClearHighlights?.()
+        }
       }
 
       setIsDragging(false)
       setIsDraggingNode(false)
       setDraggingNodeId(null)
     },
-    [draggingNodeId, hoveredEdge, displayGraph.edges, onHighlightBubble, onSelectGene],
+    [
+      draggingNodeId,
+      hoveredEdge,
+      displayGraph.edges,
+      onHighlightBubble,
+      onSelectGene,
+      onClearHighlights,
+    ],
   )
 
   const isPathVisible = useCallback(
@@ -3787,32 +3872,58 @@ function GraphCanvasComponent({
   const geneList = useMemo(() => (geneMap ? listGenes(geneMap) : []), [geneMap])
   const closeGene = useCallback(() => onSelectGene?.(null), [onSelectGene])
 
-  // Zooms to the selected gene's picked parts when they are picked.
-  const handledGeneZoomRef = useRef(geneZoomRequestId)
-  const zoomToGenePick = useCallback(() => {
-    if (!genePick) return
-    const { indexByName } = getSegmentIndex(graph)
-    let minX = Infinity
-    let maxX = -Infinity
-    let minY = Infinity
-    let maxY = -Infinity
-    for (const displayNode of displayGraph.nodes) {
-      const index = indexByName.get(displayNode.node.name)
-      if (index === undefined || !genePick.nodes.has(index)) continue
-      for (const segment of displayNode.segments) {
-        minX = Math.min(minX, segment.x)
-        maxX = Math.max(maxX, segment.x)
-        minY = Math.min(minY, segment.y)
-        maxY = Math.max(maxY, segment.y)
+  // Zooms to nodes given by segment index.
+  const zoomToSegments = useCallback(
+    (segments: ReadonlySet<number>) => {
+      const { indexByName } = getSegmentIndex(graph)
+      let minX = Infinity
+      let maxX = -Infinity
+      let minY = Infinity
+      let maxY = -Infinity
+      for (const displayNode of displayGraph.nodes) {
+        const index = indexByName.get(displayNode.node.name)
+        if (index === undefined || !segments.has(index)) continue
+        for (const segment of displayNode.segments) {
+          minX = Math.min(minX, segment.x)
+          maxX = Math.max(maxX, segment.x)
+          minY = Math.min(minY, segment.y)
+          maxY = Math.max(maxY, segment.y)
+        }
       }
-    }
-    if (minX !== Infinity) focusViewOnBox(minX, maxX, minY, maxY, 1.5)
-  }, [displayGraph.nodes, focusViewOnBox, genePick, graph])
+      if (minX !== Infinity) focusViewOnBox(minX, maxX, minY, maxY, 1.5)
+    },
+    [displayGraph.nodes, focusViewOnBox, graph],
+  )
+  // ...to the selected gene's picked parts when they are picked, and to a
+  // block or stretch picked in the Structure view.
+  const handledGeneZoomRef = useRef(geneZoomRequest.id)
   useEffect(() => {
-    if (handledGeneZoomRef.current === geneZoomRequestId) return
-    handledGeneZoomRef.current = geneZoomRequestId
-    zoomToGenePick()
-  }, [geneZoomRequestId, zoomToGenePick])
+    if (handledGeneZoomRef.current === geneZoomRequest.id) return
+    handledGeneZoomRef.current = geneZoomRequest.id
+    if (!geneMap) return
+    const { gene } = geneZoomRequest
+    const zoomed = gene ? geneHighlights.filter(highlight => highlight.gene === gene) : geneHighlights
+    const nodes = nodesInIntervals(geneMap, geneHighlightIntervals(zoomed))
+    if (nodes.size > 0) zoomToSegments(nodes)
+  }, [geneZoomRequest, geneHighlights, geneMap, zoomToSegments])
+  const handledStretchZoomRef = useRef(stretchHighlightsRequestId)
+  useEffect(() => {
+    if (handledStretchZoomRef.current === stretchHighlightsRequestId) return
+    handledStretchZoomRef.current = stretchHighlightsRequestId
+    if (stretchHighlights.length > 0) {
+      zoomToSegments(new Set(stretchHighlights.flatMap(highlight => [...highlight.nodes])))
+    }
+  }, [stretchHighlightsRequestId, stretchHighlights, zoomToSegments])
+  const panelHighlights = useMemo(
+    () =>
+      stretchHighlights.map(({ id, color, title, detail }) => ({
+        id,
+        color: stretchPickColor(color, isDarkMode),
+        title,
+        detail,
+      })),
+    [stretchHighlights, isDarkMode],
+  )
 
   // Export: what is in view, with the hover box if asked for, and legends
   // (the app's for the color scheme, then the paths drawn, the copy-number
@@ -3856,6 +3967,9 @@ function GraphCanvasComponent({
             ],
           })
         }
+        if (stretchHighlights.length > 0) {
+          legends.push(highlightLegend(stretchHighlights, isDarkMode))
+        }
         await exportFigure(
           {
             width,
@@ -3882,6 +3996,7 @@ function GraphCanvasComponent({
       getPathColor,
       copyNumberTracks,
       geneTrackLanes,
+      stretchHighlights,
       width,
       height,
       isDarkMode,
@@ -3946,14 +4061,15 @@ function GraphCanvasComponent({
                     {node.length.toLocaleString()} bp • {node.depth.toFixed(2)}×
                     depth
                   </div>
-                  {followedPath && (
-                    <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                      {describeFollowedNode(
-                        followedPath,
-                        getSegmentIndex(graph).indexByName.get(node.name) ?? -1,
-                      )}
-                    </div>
-                  )}
+                  {followedPath &&
+                    describeFollowedNode(
+                      followedPath,
+                      getSegmentIndex(graph).indexByName.get(node.name) ?? -1,
+                    ).map(line => (
+                      <div key={line} style={{ fontSize: '12px', marginTop: '4px' }}>
+                        {line}
+                      </div>
+                    ))}
                   {genesAtNode(node.name).map(gene => (
                     <div
                       key={gene.heading}
@@ -4242,6 +4358,16 @@ function GraphCanvasComponent({
         onSelectGene={onSelectGene}
         onCloseGene={closeGene}
         onGenePartsChange={onGenePartsChange}
+        highlightedGenes={highlightedGenes}
+        onToggleGene={onToggleGene}
+        highlights={panelHighlights}
+        onRemoveHighlight={id =>
+          onStretchHighlightsChange?.(
+            stretchHighlights.filter(highlight => highlight.id !== id),
+            false,
+          )
+        }
+        onClearHighlights={() => onStretchHighlightsChange?.([], false)}
       />
     </div>
   )

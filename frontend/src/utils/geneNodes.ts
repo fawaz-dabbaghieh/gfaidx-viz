@@ -430,6 +430,35 @@ export function selectedGeneIntervals(
     .map(part => [part.start, part.end])
 }
 
+// A gene highlighted in the views, and which of it: 'gene', or exon and
+// intron keys like 'exon:3'.
+export interface GeneHighlight {
+  gene: GeneRecord
+  parts: ReadonlySet<string>
+}
+
+// Where to zoom the graph after a gene pick: to one gene's highlighted parts,
+// or (gene null) to every highlighted gene.
+export interface GeneZoomRequest {
+  id: number
+  gene: GeneRecord | null
+}
+
+export function geneHighlightIntervals(highlights: readonly GeneHighlight[]): [number, number][] {
+  return highlights.flatMap(({ gene, parts }) => selectedGeneIntervals(gene, parts))
+}
+
+// The reference nodes (segment indices) that overlap the intervals.
+export function nodesInIntervals(map: GeneNodeMap, intervals: [number, number][]): Set<number> {
+  const nodes = new Set<number>()
+  map.refStart.forEach((start, node) => {
+    if (start < 0) return
+    const end = start + map.nodeLength[node]!
+    if (intervals.some(([from, to]) => from < end && to > start)) nodes.add(node)
+  })
+  return nodes
+}
+
 // A selected gene as the info panel shows it: its reference nodes in
 // reference order, how much of it the graph holds, and its exons and introns,
 // each marked whether it is in the graph.
