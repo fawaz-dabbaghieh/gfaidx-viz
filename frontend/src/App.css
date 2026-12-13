@@ -770,6 +770,16 @@ body:has(.app.dark-mode) {
   background: #334458;
 }
 
+/* A smaller one, in the info panel (a node's or connection's paths). */
+.disclosure-small > summary {
+  padding: 2px 10px 2px 6px;
+  font-size: 12px;
+}
+
+.selection-path-list {
+  margin-top: 6px;
+}
+
 /* Results page: what was queried, in the header bar. */
 .header-query {
   display: flex;

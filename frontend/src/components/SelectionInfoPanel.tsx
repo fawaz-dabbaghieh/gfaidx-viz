@@ -115,6 +115,38 @@ function PathRow({
   )
 }
 
+// A node's or connection's paths, folded away under their count: a
+// pangenome graph's can be hundreds. Keyed by the selection where used, so
+// each new one starts folded.
+function PathList({
+  paths,
+  getPathColor,
+  isPathVisible,
+}: {
+  paths: { name: string; count: number }[]
+  getPathColor: (pathName: string) => string
+  isPathVisible: (pathName: string) => boolean
+}) {
+  return (
+    <details className="disclosure disclosure-small">
+      <summary>
+        {paths.length.toLocaleString()} {paths.length === 1 ? 'path' : 'paths'}
+      </summary>
+      <div className="selection-path-list">
+        {paths.map(path => (
+          <PathRow
+            key={path.name}
+            name={path.name}
+            count={path.count}
+            color={getPathColor(path.name)}
+            visible={isPathVisible(path.name)}
+          />
+        ))}
+      </div>
+    </details>
+  )
+}
+
 const NO_GENES: ReadonlySet<GeneRecord> = new Set()
 
 export function SelectionInfoPanel({
@@ -316,16 +348,13 @@ export function SelectionInfoPanel({
             )}
             {selection.paths.length > 0 && (
               <div className="selection-info-section">
-                <h5>Paths ({selection.paths.length})</h5>
-                {selection.paths.map(path => (
-                  <PathRow
-                    key={path.name}
-                    name={path.name}
-                    count={path.count}
-                    color={getPathColor(path.name)}
-                    visible={isPathVisible(path.name)}
-                  />
-                ))}
+                <h5>Paths</h5>
+                <PathList
+                  key={selection.node.name}
+                  paths={selection.paths}
+                  getPathColor={getPathColor}
+                  isPathVisible={isPathVisible}
+                />
               </div>
             )}
           </>
@@ -359,15 +388,12 @@ export function SelectionInfoPanel({
                     <div className="selection-info-direction-title">
                       {group.from} → {group.to}
                     </div>
-                    {group.paths.map(path => (
-                      <PathRow
-                        key={path.name}
-                        name={path.name}
-                        count={path.count}
-                        color={getPathColor(path.name)}
-                        visible={isPathVisible(path.name)}
-                      />
-                    ))}
+                    <PathList
+                      key={`${selection.fromName}\n${selection.toName}`}
+                      paths={group.paths}
+                      getPathColor={getPathColor}
+                      isPathVisible={isPathVisible}
+                    />
                   </div>
                 ))}
               </div>
