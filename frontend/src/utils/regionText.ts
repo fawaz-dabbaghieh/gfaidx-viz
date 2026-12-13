@@ -13,16 +13,7 @@ export interface ParsedRegion {
   end: number
 }
 
-export const REGION_EXAMPLE = 'chr1:25058779-25216740'
-
-export function formatRegion(
-  sequence: string,
-  start: number | string,
-  end: number | string,
-): string {
-  if (start === '' || end === '') return ''
-  return `${sequence}:${start}-${end}`
-}
+export const REGION_EXAMPLE = 'chr1:25,058,779-25,216,740'
 
 function trackNames(track: RegionPath): string[] {
   if (!track.reference) return [track.sequence]
@@ -39,6 +30,13 @@ function trackContains(track: RegionPath, start: number, end: number): boolean {
 
 // Coordinates are whole bp, so "," "." and "_" are thousands separators.
 const RANGE = /^\s*([\d,._]+)\s*-\s*([\d,._]+)\s*$/
+
+// Whether the text is meant as a region rather than a gene name: gene
+// symbols never contain ":" or "#", and never start with a digit.
+export function isRegionLike(text: string): boolean {
+  const value = text.trim()
+  return value.includes(':') || value.includes('#') || /^\d/.test(value)
+}
 
 export function parseRegion(
   text: string,
