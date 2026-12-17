@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { GraphPath, LayoutOptions } from '../types'
+import { LayoutSliders } from './AdvancedControls'
 import { SearchSelect } from './SearchSelect'
 
 // A Reference Path choice: a path, or '' for node-ID order.
@@ -26,10 +27,15 @@ interface LayoutBarProps {
   repeatedPathNames: Set<string>
   // Linear is chosen, but without a reference path it can't be drawn.
   needsReferencePath: boolean
+  // Saves the loaded graph as GFA (as File > Download Current Graph).
+  onDownloadGfa: () => void
+  canDownloadGfa: boolean
+  downloadingGfa: boolean
 }
 
 // Under the graph: Force-directed or Linear, which redraws the graph straight
-// away (see App), with Linear's own options folded away under a triangle.
+// away (see App), with the layout settings (Linear's own, then those also in
+// the Advanced tab) folded away under Layout options, and the GFA download.
 export function LayoutBar({
   options,
   onChange,
@@ -38,8 +44,11 @@ export function LayoutBar({
   paths,
   repeatedPathNames,
   needsReferencePath,
+  onDownloadGfa,
+  canDownloadGfa,
+  downloadingGfa,
 }: LayoutBarProps) {
-  const [linearOptionsOpen, setLinearOptionsOpen] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   // A pangenome graph can have hundreds of haplotype paths, so the list can
   // be searched as well as scrolled.
   const referenceOptions = useMemo((): ReferenceOption[] => {
@@ -58,13 +67,12 @@ export function LayoutBar({
       : pathOptions
   }, [canOrderByNodeId, paths, repeatedPathNames])
   const linearLayoutUnavailable = !canOrderByNodeId && !hasPathsInGraph
-  const showLinearOptions =
-    options.linearLayout && (linearOptionsOpen || needsReferencePath)
+  // Opened by itself when Linear can't be drawn without a reference path.
+  const showOptions = optionsOpen || (options.linearLayout && needsReferencePath)
 
   return (
     <div className="layout-bar">
       <div className="layout-bar-row">
-        <span className="layout-bar-label">Layout</span>
         <div className="view-switch" role="radiogroup" aria-label="Layout">
           {(
             [
@@ -90,21 +98,30 @@ export function LayoutBar({
             </button>
           ))}
         </div>
-        {options.linearLayout && (
-          <button
-            type="button"
-            className="disclosure-toggle"
-            aria-expanded={showLinearOptions}
-            onClick={() => setLinearOptionsOpen(!showLinearOptions)}
-          >
-            Linear options
-          </button>
-        )}
+        <button
+          type="button"
+          className="disclosure-toggle"
+          aria-expanded={showOptions}
+          onClick={() => setOptionsOpen(!showOptions)}
+        >
+          Layout options
+        </button>
+      </div>
+      <div className="layout-bar-row layout-bar-downloads">
+        <button
+          type="button"
+          className="table-download-button"
+          onClick={onDownloadGfa}
+          disabled={!canDownloadGfa || downloadingGfa}
+          title="Save the loaded graph to a .gfa file"
+        >
+          {downloadingGfa ? 'Downloading...' : 'Download GFA'}
+        </button>
       </div>
 
-      {showLinearOptions && (
+      {showOptions && (
         <div className="layout-bar-options">
-          {hasPathsInGraph && (
+          {options.linearLayout && hasPathsInGraph && (
             <div className="control-group">
               <label htmlFor="reference-path-select">Reference path</label>
               <SearchSelect
@@ -139,7 +156,7 @@ export function LayoutBar({
             </div>
           )}
 
-          {options.referencePathName && (
+          {options.linearLayout && options.referencePathName && (
             <div className="control-group">
               <label>
                 Straightening rounds
@@ -165,6 +182,8 @@ export function LayoutBar({
               </div>
             </div>
           )}
+
+          <LayoutSliders options={options} onChange={onChange} />
         </div>
       )}
     </div>

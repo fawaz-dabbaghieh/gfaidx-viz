@@ -596,6 +596,38 @@ body:has(.app.dark-mode) {
   margin-top: 18px;
 }
 
+.start-drop-hint {
+  margin-left: -6px;
+  color: #666;
+  font-size: 13px;
+}
+
+.app.dark-mode .start-drop-hint {
+  color: #aaa;
+}
+
+/* Over the whole page while a file is dragged over it (see App). */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed #1f6feb;
+  background: rgba(31, 111, 235, 0.12);
+  pointer-events: none;
+}
+
+.drop-overlay-message {
+  padding: 14px 24px;
+  border-radius: 8px;
+  background: #1f6feb;
+  color: white;
+  font-size: 17px;
+  font-weight: 500;
+}
+
 .start-actions .start-explore {
   width: auto;
   padding: 9px 28px;
@@ -863,15 +895,6 @@ body:has(.app.dark-mode) {
   gap: 8px 14px;
 }
 
-.layout-bar-label {
-  color: #666;
-  font-size: 14px;
-}
-
-.app.dark-mode .layout-bar-label {
-  color: #aaa;
-}
-
 .layout-bar .view-switch button {
   padding: 6px 14px;
 }
@@ -881,6 +904,10 @@ body:has(.app.dark-mode) {
   grid-template-columns: repeat(auto-fill, minmax(260px, 380px));
   gap: 0 28px;
   margin-top: 12px;
+}
+
+.layout-bar-downloads {
+  margin-top: 8px;
 }
 
 .more-options > .controls-section {
@@ -1641,11 +1668,12 @@ input[type='checkbox'] {
 }
 
 .graph-stats-button:hover:not(:disabled),
-.table-download-button:hover {
+.table-download-button:hover:not(:disabled) {
   background: #f0f0f0;
 }
 
-.graph-stats-button:disabled {
+.graph-stats-button:disabled,
+.table-download-button:disabled {
   color: #999;
   cursor: not-allowed;
 }
@@ -1658,11 +1686,12 @@ input[type='checkbox'] {
 }
 
 .app.dark-mode .graph-stats-button:hover:not(:disabled),
-.app.dark-mode .table-download-button:hover {
+.app.dark-mode .table-download-button:hover:not(:disabled) {
   background: #505050;
 }
 
-.app.dark-mode .graph-stats-button:disabled {
+.app.dark-mode .graph-stats-button:disabled,
+.app.dark-mode .table-download-button:disabled {
   color: #777;
 }
 
@@ -3061,6 +3090,26 @@ canvas {
 
 .synteny-message {
   padding: 24px;
+}
+
+.synteny-message p {
+  margin: 0 0 12px;
+}
+
+.synteny-message label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.synteny-reference {
+  width: 340px;
+  max-width: 100%;
+}
+
+.synteny-reference-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .synteny-tooltip {

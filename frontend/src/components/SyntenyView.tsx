@@ -7,6 +7,7 @@
 import { type Ref, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { Graph } from '../types'
 import { type ColorScaleName, colorScaleGradient, colorScaleStops } from '../utils/colorScales'
+import { haplotypesToFasta } from '../utils/fasta'
 import { type FigureHandle, type FigureLegend, exportFigure, figureFileName } from '../utils/figureExport'
 import {
   GENE_MINUS_COLOR,
@@ -20,9 +21,10 @@ import {
   listGenes,
   selectedGeneDetails,
 } from '../utils/geneNodes'
-import type { GeneRecord } from '../utils/geneTrackBed'
+import { type GeneRecord, stripPanSNPrefix } from '../utils/geneTrackBed'
 import { chainAnchors } from '../utils/halSynteny'
 import { HelpIcon } from './HelpIcon'
+import { SearchSelect } from './SearchSelect'
 import { SELECTION_INFO_PANEL_DEFAULT_WIDTH, type SelectionInfo, SelectionInfoPanel } from './SelectionInfoPanel'
 import {
   DEFAULT_SYNTENY_SETTINGS,
@@ -77,6 +79,8 @@ interface SyntenyViewProps {
   // The Haplotypes tab's reference, and the linear layout's, as in that tab.
   pickedReferencePath: string | null
   preferredReferencePath: string
+  // Picking the reference here sets the Haplotypes tab's too (see App).
+  onReferencePathChange?: (pathName: string) => void
   // Genes annotated on genesReferencePath (shown when it is the reference).
   genes: GeneRecord[]
   genesReferencePath: string
@@ -107,6 +111,8 @@ interface SyntenyViewProps {
   onHighlightsChange?: (highlights: StructureHighlight[], zoom: boolean) => void
   // For the app's Export button and shortcut.
   figureRef?: Ref<FigureHandle>
+  // Saves a file (the haplotypes' FASTA, as in the Haplotypes tab).
+  onDownload?: (content: string | string[], filename: string) => void
 }
 
 // Blocks per walk index, reference and settings, so switching views or
@@ -146,16 +152,20 @@ const GENE_NAME_ROOM = 70
 const NO_GENE_PARTS: ReadonlySet<string> = new Set()
 const NO_HIGHLIGHTS: StructureHighlight[] = []
 const NO_GENE_HIGHLIGHTS: GeneHighlight[] = []
+const NO_GENES: GeneRecord[] = []
 // The key that adds a block to the highlights (Ctrl+click is a right click
 // on a Mac); Shift works too.
 const ADD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 // Haplotype names listed under the search box while typing.
 const MAX_SUGGESTIONS = 8
+// Module-level so SearchSelect's search text is computed once.
+const walkLabel = (pathName: string) => pathName
 
 export function SyntenyView({
   graph,
   pickedReferencePath,
   preferredReferencePath,
+  onReferencePathChange,
   genes,
   genesReferencePath,
   geneSource = null,
@@ -176,12 +186,29 @@ export function SyntenyView({
   highlights = NO_HIGHLIGHTS,
   onHighlightsChange,
   figureRef,
+  onDownload,
 }: SyntenyViewProps) {
   const walkIndex = useMemo(() => getWalkIndex(graph), [graph])
   const unavailable = noHaplotypesMessage(graph, walkIndex)
   const referencePath = unavailable
     ? null
     : resolveReferencePath(walkIndex, pickedReferencePath, preferredReferencePath)
+  const walkNames = useMemo(
+    () => walkIndex.haplotypes.flatMap(haplotype => haplotype.walks.map(walk => walk.pathName)),
+    [walkIndex],
+  )
+  const referencePicker = (id: string) => (
+    <div className="synteny-reference">
+      <SearchSelect
+        id={id}
+        items={walkNames}
+        selectedIndex={referencePath ? walkNames.indexOf(referencePath) : -1}
+        getLabel={walkLabel}
+        onSelect={index => onReferencePathChange?.(walkNames[index]!)}
+        placeholder="Choose a reference walk..."
+      />
+    </div>
+  )
 
   const [settings, setSettings] = useState<SyntenySettings>(DEFAULT_SYNTENY_SETTINGS)
   const [settingsText, setSettingsText] = useState({
@@ -190,6 +217,8 @@ export function SyntenyView({
   })
   const [order, setOrder] = useState<StructureOrder>('similar')
   const [optionsOpen, setOptionsOpen] = useState(false)
+  // Walks left out of the last FASTA download (through nodes without sequence).
+  const [fastaSkipped, setFastaSkipped] = useState(0)
   const [result, setResult] = useState<{ key: string; blocks: SyntenyBlocks } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
@@ -382,28 +411,35 @@ export function SyntenyView({
     const ref = referencePath ? findWalk(walkIndex, referencePath) : null
     return ref ? walkIndex.haplotypes[ref.haplotype]!.walks[ref.walk]! : null
   }, [walkIndex, referencePath])
-  const genesShown =
-    genes.length > 0 && referencePath === genesReferencePath && referenceWalk?.start != null
+  // Only the reference's chromosome's: a BED file can list every chromosome.
+  const referenceGenes = useMemo(() => {
+    if (!referenceWalk || referenceWalk.start == null || referencePath !== genesReferencePath) {
+      return NO_GENES
+    }
+    const contig = stripPanSNPrefix(referenceWalk.contig)
+    return genes.filter(gene => stripPanSNPrefix(gene.chrom) === contig)
+  }, [genes, genesReferencePath, referencePath, referenceWalk])
+  const genesShown = referenceGenes.length > 0
   const geneLanes = useMemo(() => {
     if (!blocks || !genesShown) return null
     return packGenes(
-      genes,
+      referenceGenes,
       blocks.referenceStart,
       blocks.referenceStart + blocks.referenceLength,
       GENE_NAME_ROOM * view.bpPerPx,
       3,
     )
-  }, [blocks, genes, genesShown, view.bpPerPx])
+  }, [blocks, referenceGenes, genesShown, view.bpPerPx])
   // Genes the graph's edge cuts off, e.g. "PLG: 23%, 3′ end outside".
   const cutOffGenes = useMemo(() => {
     if (!blocks || !genesShown) return []
     const start = blocks.referenceStart
     const end = start + blocks.referenceLength
-    return genes.flatMap(gene => {
+    return referenceGenes.flatMap(gene => {
       const part = gene.end > start && gene.start < end ? geneInSpan(gene, start, end) : null
       return part ? [cutOffSummary(gene.name, part)] : []
     })
-  }, [blocks, genes, genesShown])
+  }, [blocks, referenceGenes, genesShown])
 
   // The info panel: the genes' places in the graph (the same cached map as
   // the graph view's), the list while no gene is open, the open gene, and its
@@ -781,7 +817,7 @@ export function SyntenyView({
   const tooltip =
     scene && hover && pointer
       ? [
-          ...describeHit(scene, walkIndex, referencePath!, hover, structures, genesShown ? genes : []),
+          ...describeHit(scene, walkIndex, referencePath!, hover, structures, referenceGenes),
           ...(hoveredRow && (hover.kind === 'block' || hover.kind === 'row')
             ? [
                 hoveredRow.kind === 'structure' && hoveredRow.count > 1
@@ -802,7 +838,16 @@ export function SyntenyView({
     return (
       <div className="synteny-view">
         <div className="control-hint synteny-message">
-          {unavailable ?? 'Choose a reference in the Haplotypes tab to compare the haplotypes with.'}
+          {unavailable ?? (
+            <>
+              <p>
+                No walk here is a CHM13 or GRCh38 one, so choose the walk to compare the haplotypes
+                with. It can be changed later under Structure options.
+              </p>
+              <label htmlFor="synteny-reference-first">Reference</label>
+              {referencePicker('synteny-reference-first')}
+            </>
+          )}
         </div>
       </div>
     )
@@ -911,7 +956,11 @@ export function SyntenyView({
           </button>
           <SyntenyHelp
             genesNote={
-              !genesShown && genes.length > 0 ? `Genes are annotated on ${genesReferencePath} only.` : null
+              genesShown || genes.length === 0
+                ? null
+                : referencePath === genesReferencePath && referenceWalk
+                  ? `None of the genes are on ${stripPanSNPrefix(referenceWalk.contig)}, the reference's sequence.`
+                  : `Genes are annotated on ${genesReferencePath || 'another path'} only.`
             }
             cutOffGenes={cutOffGenes}
           />
@@ -1027,8 +1076,36 @@ export function SyntenyView({
                   : ''}
           </span>
         </div>
+        {onDownload && (
+          <div className="layout-bar-row layout-bar-downloads">
+            <button
+              type="button"
+              className="table-download-button"
+              title="Every haplotype's sequence in this graph, one record per walk"
+              onClick={() => {
+                const fasta = haplotypesToFasta(graph, walkIndex)
+                setFastaSkipped(fasta.skipped)
+                if (fasta.records > 0) {
+                  onDownload(fasta.chunks, `${graph.name.replace(/\.gfa[12]?(\.gz)?$/i, '')}.haplotypes.fa`)
+                }
+              }}
+            >
+              Download FASTA
+            </button>
+          </div>
+        )}
+        {fastaSkipped > 0 && (
+          <div className="control-warning">
+            {fastaSkipped.toLocaleString()} {fastaSkipped === 1 ? 'walk was' : 'walks were'} left out of the
+            FASTA: {fastaSkipped === 1 ? 'it runs' : 'they run'} through nodes with no sequence in this GFA ('*').
+          </div>
+        )}
         {optionsOpen && (
           <div className="synteny-options">
+            <span className="synteny-reference-option">
+              <label htmlFor="synteny-reference-select">Reference</label>
+              {referencePicker('synteny-reference-select')}
+            </span>
             <label>
               Order
               <HelpIcon wide text={ORDER_HELP} />

@@ -12,6 +12,89 @@ interface AdvancedControlsProps {
   onLabelLengthThresholdChange: (threshold: number) => void
 }
 
+// The layout settings, each of which redraws the graph (see App): in the
+// Advanced tab and under the graph (Layout options).
+export function LayoutSliders({
+  options,
+  onChange,
+}: {
+  options: LayoutOptions
+  onChange: (options: LayoutOptions) => void
+}) {
+  return (
+    <>
+      <div className="control-group">
+        <label>
+          Quality
+          <span className="control-value">{options.quality}</span>
+        </label>
+        <input
+          type="range"
+          min="0"
+          max="4"
+          value={options.quality}
+          onChange={e => onChange({ ...options, quality: parseInt(e.target.value) })}
+        />
+        <div className="control-hint">Higher = better layout, slower computation.</div>
+      </div>
+
+      <div className="control-group">
+        <label>
+          Edge length
+          <span className="control-value">{options.edgeLength.toFixed(0)}</span>
+        </label>
+        <input
+          type="range"
+          min="0.5"
+          max="20"
+          step="0.5"
+          value={options.edgeLength}
+          onChange={e => onChange({ ...options, edgeLength: parseFloat(e.target.value) })}
+        />
+        <div className="control-hint">
+          Distance between connected contigs (scales with node length).
+        </div>
+      </div>
+
+      <div className="control-group">
+        <label>
+          Component separation
+          <span className="control-value">{options.componentSeparation.toFixed(1)}</span>
+        </label>
+        <input
+          type="range"
+          min="5"
+          max="50"
+          step="5"
+          value={options.componentSeparation}
+          onChange={e =>
+            onChange({ ...options, componentSeparation: parseFloat(e.target.value) })
+          }
+        />
+        <div className="control-hint">Space between disconnected components.</div>
+      </div>
+
+      <div className="control-group">
+        <label>
+          Node length per megabase
+          <span className="control-value">{options.nodeLengthPerMegabase.toFixed(0)}</span>
+        </label>
+        <input
+          type="range"
+          min="500"
+          max="5000"
+          step="500"
+          value={options.nodeLengthPerMegabase}
+          onChange={e =>
+            onChange({ ...options, nodeLengthPerMegabase: parseFloat(e.target.value) })
+          }
+        />
+        <div className="control-hint">Controls visual scale based on sequence length.</div>
+      </div>
+    </>
+  )
+}
+
 // Fine-tuning sliders (the "Advanced" tab). The layout ones redraw the graph
 // (see App); thickness and label settings apply to the current drawing.
 export function AdvancedControls({
@@ -28,103 +111,11 @@ export function AdvancedControls({
   return (
     <div className="settings-tab-content">
       <div className="settings-grid">
-        <div className="control-group">
-          <label>
-            <strong>Quality Level:</strong>
-            <span className="control-value">{options.quality}</span>
-          </label>
-          <input
-            type="range"
-            min="0"
-            max="4"
-            value={options.quality}
-            onChange={e =>
-              onChange({ ...options, quality: parseInt(e.target.value) })
-            }
-          />
-          <div className="control-hint">
-            Higher = better layout, slower computation.
-          </div>
-        </div>
+        <LayoutSliders options={options} onChange={onChange} />
 
         <div className="control-group">
           <label>
-            <strong>Edge Length:</strong>
-            <span className="control-value">
-              {options.edgeLength.toFixed(0)}
-            </span>
-          </label>
-          <input
-            type="range"
-            min="0.5"
-            max="20"
-            step="0.5"
-            value={options.edgeLength}
-            onChange={e =>
-              onChange({
-                ...options,
-                edgeLength: parseFloat(e.target.value),
-              })
-            }
-          />
-          <div className="control-hint">
-            Distance between connected contigs (scales with node length).
-          </div>
-        </div>
-
-        <div className="control-group">
-          <label>
-            <strong>Component Separation:</strong>
-            <span className="control-value">
-              {options.componentSeparation.toFixed(1)}
-            </span>
-          </label>
-          <input
-            type="range"
-            min="5"
-            max="50"
-            step="5"
-            value={options.componentSeparation}
-            onChange={e =>
-              onChange({
-                ...options,
-                componentSeparation: parseFloat(e.target.value),
-              })
-            }
-          />
-          <div className="control-hint">
-            Space between disconnected components.
-          </div>
-        </div>
-
-        <div className="control-group">
-          <label>
-            <strong>Node Length Per Megabase:</strong>
-            <span className="control-value">
-              {options.nodeLengthPerMegabase.toFixed(0)}
-            </span>
-          </label>
-          <input
-            type="range"
-            min="500"
-            max="5000"
-            step="500"
-            value={options.nodeLengthPerMegabase}
-            onChange={e =>
-              onChange({
-                ...options,
-                nodeLengthPerMegabase: parseFloat(e.target.value),
-              })
-            }
-          />
-          <div className="control-hint">
-            Controls visual scale based on sequence length.
-          </div>
-        </div>
-
-        <div className="control-group">
-          <label>
-            <strong>Contig Thickness:</strong>
+            Contig thickness
             <span className="control-value">
               {contigThickness.toFixed(1)}px
             </span>
@@ -143,7 +134,7 @@ export function AdvancedControls({
 
         <div className="control-group">
           <label>
-            <strong>Connector Thickness:</strong>
+            Connector thickness
             <span className="control-value">
               {connectorThickness.toFixed(1)}px
             </span>
@@ -166,7 +157,7 @@ export function AdvancedControls({
 
         <div className="control-group">
           <label>
-            <strong>Label Length Threshold:</strong>
+            Label length threshold
             <span className="control-value">
               {labelLengthThreshold.toLocaleString()} bp
             </span>

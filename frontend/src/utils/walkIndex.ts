@@ -272,6 +272,20 @@ export function splitCauses(
   return causes
 }
 
+// Whether the graph's paths make at least two haplotypes (as grouped in the
+// walk index), without building the index: an rGFA or a graph without paths
+// has none to compare, so there is no Structure view to show.
+export function hasHaplotypesToCompare(graph: Graph): boolean {
+  let first: string | null = null
+  for (const path of graph.paths ?? []) {
+    const { sample, hap } = walkIdentity(path)
+    const key = hap ? `${sample}#${hap}` : sample
+    if (first === null) first = key
+    else if (key !== first) return true
+  }
+  return false
+}
+
 // Why the haplotype features (sharing, traversals, the Haplotypes tab) have
 // nothing to show, or null when there are at least two haplotypes. An rGFA
 // has a single path, the reference rebuilt from its SN/SO tags, which would

@@ -147,3 +147,65 @@ Possible implementation strategies:
 This should be treated as a new layout mode rather than a small rendering tweak.
 The best first milestone is probably a simple pinned-reference prototype on a
 small rGFA where reference node coordinates are known and easy to validate.
+
+## Local / Desktop Version
+
+Goal: a version of gfaidx-viz that runs on the user's own machine, against
+their own indexed graphs and annotation files, with the same queries as the
+hosted HPRC graphs. Installed as one conda package (gfaidx-viz depending on
+gfaidx from bioconda) or a Docker image.
+
+The frontend is already a static app that talks to a backend only through
+the ticket API (see DEVELOPMENT.md: list graphs, region paths, region/node
+query, ticket status, result); layout and the Structure view run in the
+browser. So a local version is the built frontend plus a small local server
+that runs the local gfaidx on local files.
+
+### Pieces
+
+1. **Local server** (small). `gfaidx-viz serve --graphs ~/graphs
+   --annotations ~/annotations` serves the built frontend (same origin, so no
+   backend URL to set) and implements the ticket API by running gfaidx.
+   - `legacy_fastapi_backend/app/main.py` already runs `gfaidx` for region
+     paths, region and subgraph queries; it needs the ticket-style endpoints
+     the frontend now uses (or a simpler synchronous mode in the frontend).
+   - Graphs are found by scanning the folder for indexed graphs (optionally a
+     TSV registry like `legacy_fastapi_backend/graphs.tsv`).
+   - The browser only picks from what the server lists; it never sends paths.
+   - `run_dev.sh` still points at `backend.app.main`, which no longer exists.
+2. **Annotations** (medium; the largest change).
+   - Today genes are wired to two assemblies (`GeneAssembly = 'GRCh38' |
+     'CHM13'` in `frontend/src/utils/builtInGenes.ts`), detected by name,
+     loaded from `public/annotations/<assembly>/chrN.bed.gz` and
+     `genes.tsv.gz`. That file format can stay.
+   - A converter, e.g. `gfaidx-viz annotate genes.gff3 --reference <sample>`,
+     writes that format, reusing `scripts/build_gene_annotations.py` (which
+     reads GTF).
+   - Frontend: annotation sets become a list from the server, matched to the
+     graph's reference path by sample/contig name, instead of the two fixed
+     ones. Gene search, the gene track and highlighting then work as now.
+3. **Packaging** (small).
+   - Conda: a noarch package bundling the built frontend, depending on
+     `gfaidx` (bioconda), so one install gives both.
+   - Docker: built from that, e.g. `docker run -v ~/graphs:/data -p
+     8080:8080 gfaidx-viz`.
+
+### Caveats
+
+- Genes need a reference path with bp coordinates (W-lines or rGFA tags).
+  PGGB-style graphs, whose extracted P-line subpaths have no coordinates, get
+  no gene track, as now.
+- GFF3 contig names often differ from the graph's (`NC_000001.11` or `1` vs
+  `chr1`): the converter needs a rename option or map.
+- GFF3 has many transcripts per gene: draw the MANE/canonical-tagged one when
+  present, otherwise the longest.
+- "From disk" means the folders given to the server (mounted into the
+  container for Docker), not arbitrary paths typed in the browser.
+
+### Open decisions
+
+- Server: adapt the Python backend (conda-friendly, no Go), or run the
+  MMseqs2-App Go backend locally (heavier config). Leaning Python.
+- Annotation prep: a separate convert step ahead of time (big GFF3 files are
+  slow to parse), or convert on server start.
+- Order: server + conda first, then annotations, then Docker.

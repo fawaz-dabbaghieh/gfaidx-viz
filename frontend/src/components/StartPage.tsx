@@ -532,6 +532,7 @@ export function StartPage({
           >
             Open GFA file
           </button>
+          <span className="start-drop-hint">or drop one on the page</span>
           {onBackToResults && !isBusy && (
             <button
               type="button"

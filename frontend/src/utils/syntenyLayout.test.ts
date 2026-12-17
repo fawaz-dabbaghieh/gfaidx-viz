@@ -76,6 +76,20 @@ describe('syntenyRows', () => {
     expect(rowsExtent(rows)[0]).toBe(800)
   })
 
+  it('centres a row inverted along its length under the reference', async () => {
+    const reversed = [...nodes].reverse().join('<')
+    const walkIndex = getWalkIndex(
+      graphFrom(tsv([...nodes.map(n), `W REF 0 chr1 1000 2000 >${nodes.join('>')}`, `W REV 1 c 0 1000 <${reversed}`])),
+    )
+    const blocks = await buildSyntenyBlocks(walkIndex, findWalk(walkIndex, 'REF#0#chr1')!, { minBlockSize: 150, maxAnchorDistance: 50 }, chain)
+    const structures = groupStructures(blocks, walkIndex, compareToReference(walkIndex, 'REF#0#chr1')!.sharedBp, 50)
+    const rows = syntenyRows(blocks, walkIndex, structures, new Set())
+    expect(rows[1]!.blocks.every(block => block.inverted)).toBe(true)
+    // Not from the reference's end (2000) onwards, where its first block
+    // matches.
+    expect(rowsExtent(rows)).toEqual([1000, 2000])
+  })
+
   it('crosses the ribbons of an inverted block', async () => {
     const { walkIndex, blocks, structures, sample } = await setup()
     const rows = syntenyRows(blocks, walkIndex, structures, new Set())

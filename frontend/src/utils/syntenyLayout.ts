@@ -32,7 +32,8 @@ export interface SyntenyRow {
   walkStarts: number[]
   walkEnds: number[]
   // Row bp plus shift = x: chosen so the row's first same-orientation block
-  // lies under the reference position it matches.
+  // lies under the reference position it matches, or, for a row mostly
+  // inverted, so the row is centred on its blocks' reference positions.
   shift: number
   length: number
 }
@@ -89,9 +90,33 @@ function haplotypeRowGeometry(
     shift: blocks.referenceStart,
     length: Math.max(0, position - WALK_GAP_BP),
   }
-  const anchor = row.blocks.find(block => !block.inverted) ?? row.blocks[0]
-  if (anchor) row.shift = anchor.refStart - blockRowSpan(blocks, row, anchor)[0]
+  row.shift = rowShift(blocks, row)
   return row
+}
+
+// A row mostly in the reference's orientation starts its first such block at
+// the reference position it matches. One mostly inverted (read the other
+// way, or all within an inversion) runs backwards along the reference, so no
+// block can anchor it: its first block matches the reference's end, and the
+// rest would trail off to the right. It is centred on its blocks instead
+// (bp-weighted), under the reference, with its ribbons crossing.
+function rowShift(blocks: SyntenyBlocks, row: SyntenyRow): number {
+  let forwardBp = 0
+  let invertedBp = 0
+  for (const block of row.blocks) {
+    if (block.inverted) invertedBp += block.refEnd - block.refStart
+    else forwardBp += block.refEnd - block.refStart
+  }
+  if (invertedBp <= forwardBp) {
+    const anchor = row.blocks.find(block => !block.inverted)
+    return anchor ? anchor.refStart - blockRowSpan(blocks, row, anchor)[0] : row.shift
+  }
+  let offsetSum = 0
+  for (const block of row.blocks) {
+    const [start, end] = blockRowSpan(blocks, row, block)
+    offsetSum += (block.refEnd - block.refStart) * ((block.refStart + block.refEnd - start - end) / 2)
+  }
+  return offsetSum / (forwardBp + invertedBp)
 }
 
 // The reference, then the structures in order, each expanded one followed by

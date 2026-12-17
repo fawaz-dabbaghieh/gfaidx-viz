@@ -46,7 +46,11 @@ import {
   isColorScaleName,
 } from './utils/colorScales'
 import { RGFA_REFERENCE_COLOR, getRGFAMaxRank, rgfaRankGradient } from './utils/rgfaRank'
-import { getWalkIndex, noHaplotypesMessage } from './utils/walkIndex'
+import {
+  getWalkIndex,
+  hasHaplotypesToCompare,
+  noHaplotypesMessage,
+} from './utils/walkIndex'
 import { type FollowTarget, followPaths } from './utils/followPath'
 import { parseGFA } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
@@ -333,6 +337,9 @@ function App({ worker, onStopLayout }: AppProps) {
   // The graph itself, its haplotypes' structure against the reference, or
   // both side by side.
   const [mainView, setMainView] = useState<'graph' | 'both' | 'structure'>('both')
+  // The view last picked, which each new graph opens in, except one without
+  // haplotypes to compare (an rGFA, no paths), which opens in Graph alone.
+  const pickedViewRef = useRef<'graph' | 'both' | 'structure'>('both')
   // Both views stay mounted (one hidden) once the Structure view has been
   // shown for the current graph, so switching keeps each view's zoom, scroll
   // and settings. A new graph unmounts it until it is shown.
@@ -828,6 +835,7 @@ function App({ worker, onStopLayout }: AppProps) {
         }
 
         setCurrentGraph(graph)
+        setMainView(hasHaplotypesToCompare(graph) ? pickedViewRef.current : 'graph')
         setPage('results')
         // Extraction results are re-downloadable by ticket, so there's no
         // need to also keep the text around; uploaded/URL text has no
@@ -1354,12 +1362,10 @@ function App({ worker, onStopLayout }: AppProps) {
     setPage('start')
   }, [])
 
-  // Handle loading from local file
-  const handleLoadFromFile = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      if (!file) return
-
+  // A GFA from the user's computer: picked with File > Open Local File, or
+  // dropped on the page.
+  const loadGfaFile = useCallback(
+    (file: File) => {
       // Reading a large file takes a moment too.
       setProcessingGraph(true)
       const reader = new FileReader()
@@ -1376,14 +1382,72 @@ function App({ worker, onStopLayout }: AppProps) {
         setLoadError('Failed to read file')
       }
       reader.readAsText(file)
+    },
+    [loadGFAFromText],
+  )
 
+  const handleLoadFromFile = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0]
+      if (file) loadGfaFile(file)
       // Reset file input
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
       }
     },
-    [loadGFAFromText],
+    [loadGfaFile],
   )
+
+  // A file dragged over the page, to show where it can be dropped. Dropped
+  // anywhere, a GFA opens as if picked with File > Open Local File.
+  const [draggingFile, setDraggingFile] = useState(false)
+  useEffect(() => {
+    // dragenter and dragleave fire for every element crossed, so count them.
+    let depth = 0
+    const hasFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes('Files') ?? false
+    const handleDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      depth++
+      setDraggingFile(true)
+    }
+    const handleDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      event.dataTransfer!.dropEffect = 'copy'
+    }
+    const handleDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      depth = Math.max(0, depth - 1)
+      if (depth === 0) setDraggingFile(false)
+    }
+    const handleDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      depth = 0
+      setDraggingFile(false)
+      const file = event.dataTransfer?.files[0]
+      if (!file) return
+      if (/\.gfa[12]?$/i.test(file.name)) {
+        loadGfaFile(file)
+      } else {
+        setLoadError(
+          `${file.name} isn't a GFA file. Drop a .gfa, .gfa1 or .gfa2 file to open it.`,
+        )
+      }
+    }
+    window.addEventListener('dragenter', handleDragEnter)
+    window.addEventListener('dragover', handleDragOver)
+    window.addEventListener('dragleave', handleDragLeave)
+    window.addEventListener('drop', handleDrop)
+    return () => {
+      window.removeEventListener('dragenter', handleDragEnter)
+      window.removeEventListener('dragover', handleDragOver)
+      window.removeEventListener('dragleave', handleDragLeave)
+      window.removeEventListener('drop', handleDrop)
+    }
+  }, [loadGfaFile])
 
   useEffect(() => {
     setNodeLocatorInput('')
@@ -1556,20 +1620,24 @@ function App({ worker, onStopLayout }: AppProps) {
     setGeneTrackFileName(null)
   }, [])
 
-  // The path genes are placed on, in any layout: the drawn Reference Path,
-  // else the first CHM13 or GRCh38 path, else the graph's only path (e.g. an
-  // rGFA's reference rebuilt from its tags).
+  // The path genes are placed on, in any layout: the drawn Reference Path;
+  // else, for a gene BED, the reference picked for the Structure view and
+  // Haplotypes tab, so its genes show without a layout (a graph too large to
+  // draw, or one without a CHM13 or GRCh38 path); else the first CHM13 or
+  // GRCh38 path, else the graph's only path (e.g. an rGFA's reference rebuilt
+  // from its tags).
   const geneReferencePath = useMemo(() => {
     if (appliedLayoutOptions?.referencePathName) {
       return appliedLayoutOptions.referencePathName
     }
+    if (geneTrackFileName && haplotypeReference) return haplotypeReference
     const paths = currentGraph?.paths ?? []
     const path =
       paths.find(candidate => /chm13/i.test(candidate.name)) ??
       paths.find(candidate => /grch38/i.test(candidate.name)) ??
       (paths.length === 1 ? paths[0] : undefined)
     return path?.name ?? ''
-  }, [appliedLayoutOptions, currentGraph])
+  }, [appliedLayoutOptions, currentGraph, geneTrackFileName, haplotypeReference])
 
   // Built-in genes for that path, when it's a GRCh38 or CHM13 chromosome with
   // real coordinates. Only one chromosome file is fetched.
@@ -2318,6 +2386,12 @@ function App({ worker, onStopLayout }: AppProps) {
 
       {/* The one place file and extraction errors are shown, outside modal
           dialogs. */}
+      {draggingFile && (
+        <div className="drop-overlay">
+          <div className="drop-overlay-message">Drop a GFA file to open it</div>
+        </div>
+      )}
+
       {loadError && !urlDialogOpen && (
         <LoadErrorBanner
           message={loadError}
@@ -2415,6 +2489,7 @@ function App({ worker, onStopLayout }: AppProps) {
                       aria-selected={mainView === id}
                       onClick={() => {
                         if (id !== 'graph') setStructureOpened(true)
+                        pickedViewRef.current = id
                         setMainView(id)
                       }}
                     >
@@ -2681,6 +2756,11 @@ function App({ worker, onStopLayout }: AppProps) {
                       paths={currentGraph.paths ?? []}
                       repeatedPathNames={repeatedPathNames}
                       needsReferencePath={linearLayoutNeedsReferencePath}
+                      onDownloadGfa={() => void handleDownloadGfa()}
+                      canDownloadGfa={
+                        currentGraphGfaText !== null || currentGraphTicket !== null
+                      }
+                      downloadingGfa={downloadingGfa}
                     />
                   )}
                 </div>
@@ -2704,6 +2784,8 @@ function App({ worker, onStopLayout }: AppProps) {
                       graph={currentGraph}
                       pickedReferencePath={haplotypeReference}
                       preferredReferencePath={layoutOptions.referencePathName}
+                      onReferencePathChange={setHaplotypeReference}
+                      onDownload={saveGfaTextAsFile}
                       genes={activeGeneTrack}
                       genesReferencePath={geneReferencePath}
                       geneSource={geneTrackSource}
