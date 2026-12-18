@@ -16,13 +16,16 @@ export const QUERY_EXAMPLE_TEXT = 'RHD or chr1:25,050,000-25,280,000'
 
 // The start page's one search field takes a gene name or a region. A region
 // is read as typed; a gene is looked up in the graph's built-in gene list
-// and queried with flankText bp on each side.
+// and queried with flankText bp on each side. pickedGene is the suggestion
+// picked for the text, which says which copy of a gene with several is meant;
+// otherwise the first one with the name is.
 export async function resolveQuery(
   text: string,
   regionPaths: RegionPath[],
   selectedIndex: number,
   graphName: string,
   flankText: string,
+  pickedGene: GeneLocation | null = null,
 ): Promise<
   { region: ParsedRegion; gene: GeneLocation | null } | { error: string }
 > {
@@ -48,10 +51,14 @@ export async function resolveQuery(
     return { error: 'The flank around a gene must be a whole number of bp.' }
   }
 
+  // The picked gene only counts if it's still this assembly's (the graph
+  // may have changed since) and still what the field says.
   const key = value.toUpperCase()
-  const gene = (await loadGeneIndex(assembly)).find(
-    candidate => candidate.key === key,
-  )
+  const genes = await loadGeneIndex(assembly)
+  const gene =
+    pickedGene && pickedGene.key === key && genes.includes(pickedGene)
+      ? pickedGene
+      : genes.find(candidate => candidate.key === key)
   if (!gene) {
     return {
       error:

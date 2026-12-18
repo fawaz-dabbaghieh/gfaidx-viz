@@ -14,7 +14,9 @@ interface GeneSearchProps {
   query: string
   placeholder: string
   disabled: boolean
-  onQueryChange: (query: string) => void
+  // gene is the suggestion picked, so a gene with several copies (e.g. AMY1C)
+  // is queried at the copy chosen, not the first one with its name.
+  onQueryChange: (query: string, gene?: GeneLocation) => void
 }
 
 // The start page's search box: a gene name, with suggestions from the
@@ -64,7 +66,7 @@ export function GeneSearch({
   const pick = (gene: GeneLocation) => {
     setSuggestionsOpen(false)
     setActiveSuggestion(-1)
-    onQueryChange(gene.symbol)
+    onQueryChange(gene.symbol, gene)
   }
 
   const showSuggestions = suggestionsOpen && isGeneQuery && query.trim() !== ''

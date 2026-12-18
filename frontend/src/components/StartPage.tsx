@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { GfaidxJobProgress } from '../api/gfaidx'
 import type { BedAnnotation, IndexedGraph, RegionPath } from '../types'
-import { geneAssemblyForTracks } from '../utils/builtInGenes'
+import { geneAssemblyForTracks, type GeneLocation } from '../utils/builtInGenes'
 import type { QueryExample } from '../utils/exampleQuery'
 import { DEFAULT_HAPLOTYPE_GAP } from '../utils/gfaidxCommand'
 import { QUERY_EXAMPLE_TEXT } from '../utils/resolveQuery'
@@ -38,7 +38,8 @@ interface StartPageProps {
   onQueryModeChange: (mode: QueryMode) => void
   // A gene or a region, or a node ID in 'node' mode.
   queryText: string
-  onQueryTextChange: (text: string) => void
+  // gene: the gene suggestion picked, if the text came from one.
+  onQueryTextChange: (text: string, gene?: GeneLocation) => void
   nodeStart: string
   onNodeStartChange: (value: string) => void
   queryError: string | null

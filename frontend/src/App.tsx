@@ -71,6 +71,7 @@ import {
   builtInGeneSetForPath,
   defaultTrackIndex,
   loadBuiltInGenes,
+  type GeneLocation,
 } from './utils/builtInGenes'
 import {
   EXAMPLE_FLANK_BP,
@@ -467,6 +468,8 @@ function App({ worker, onStopLayout }: AppProps) {
   const [queryMode, setQueryMode] = useState<QueryMode>('region')
   // The start page's search text: a gene or a region.
   const [queryText, setQueryText] = useState('')
+  // The gene suggestion picked for queryText, if it came from one.
+  const [queryGene, setQueryGene] = useState<GeneLocation | null>(null)
   const [queryError, setQueryError] = useState<string | null>(null)
   const [geneFlank, setGeneFlank] = useState(String(EXAMPLE_FLANK_BP))
   // An example waiting for its graph's coordinate tracks before it runs.
@@ -1381,6 +1384,7 @@ function App({ worker, onStopLayout }: AppProps) {
         selectedRegionPathIndex,
         selectedIndexedGraph,
         geneFlank,
+        queryGene,
       )
     } catch (error) {
       resolved = { error: error instanceof Error ? error.message : String(error) }
@@ -1401,6 +1405,7 @@ function App({ worker, onStopLayout }: AppProps) {
     geneFlank,
     handleExtractRegion,
     handleExtractSubgraph,
+    queryGene,
     queryMode,
     queryText,
     regionPaths,
@@ -2509,8 +2514,9 @@ function App({ worker, onStopLayout }: AppProps) {
               setQueryError(null)
             }}
             queryText={queryText}
-            onQueryTextChange={text => {
+            onQueryTextChange={(text, gene) => {
               setQueryText(text)
+              setQueryGene(gene ?? null)
               setQueryError(null)
             }}
             nodeStart={subgraphStartNode}
