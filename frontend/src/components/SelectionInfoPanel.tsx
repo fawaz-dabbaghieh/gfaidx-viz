@@ -506,17 +506,30 @@ function SelectionField({
   )
 }
 
-// Links the transcript IDs the built-in genes carry (RefSeq, then Ensembl,
-// after the BED12 columns); other extra BED columns are shown as they are.
+// Links the transcript IDs the built-in genes carry after the BED12 columns
+// (RefSeq, then Ensembl for human; RefSeq, then Araport11 for TAIR10, whose
+// organelle genes have a RefSeq protein instead); other extra BED columns are
+// shown as they are.
 function transcriptLink(value: string): { label: string; href: string } | null {
   const id = value.split(' ')[0]!
   if (/^[NX][MR]_\d+/.test(id)) {
     return { label: 'RefSeq', href: `https://www.ncbi.nlm.nih.gov/nuccore/${id}` }
   }
+  if (/^[NXY]P_\d+/.test(id)) {
+    return { label: 'RefSeq protein', href: `https://www.ncbi.nlm.nih.gov/protein/${id}` }
+  }
   if (/^ENST\d+/.test(id)) {
     return {
       label: 'Ensembl',
       href: `https://www.ensembl.org/Homo_sapiens/Transcript/Summary?t=${id.split('.')[0]}`,
+    }
+  }
+  // An Araport11 transcript ("AT1G01010.1") links to its locus at TAIR.
+  const araport = /^(AT[1-5CM]G\d{5})\.\d+$/i.exec(id)
+  if (araport) {
+    return {
+      label: 'TAIR',
+      href: `https://www.arabidopsis.org/locus?name=${araport[1]!.toUpperCase()}`,
     }
   }
   return null

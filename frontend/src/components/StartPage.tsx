@@ -63,6 +63,8 @@ interface StartPageProps {
   isExtracting: boolean
   jobProgress: GfaidxJobProgress | null
   isProcessingGraph: boolean
+  // The step a GFA being turned into a graph is at, e.g. "Parsing GFA... 40%".
+  processingStep: string | null
   bedAnnotations: BedAnnotation[]
   selectedBedAnnotation: BedAnnotation | null
   onBedAnnotationsChange: (annotations: BedAnnotation[]) => void
@@ -143,6 +145,7 @@ export function StartPage({
   isExtracting,
   jobProgress,
   isProcessingGraph,
+  processingStep,
   bedAnnotations,
   selectedBedAnnotation,
   onBedAnnotationsChange,
@@ -546,9 +549,8 @@ export function StartPage({
 
         {isBusy && (
           <div className="start-status" role="status" aria-live="polite">
-            {jobProgress
-              ? describeJobProgress(jobProgress)
-              : 'Processing graph'}{' '}
+            {processingStep ??
+              (jobProgress ? describeJobProgress(jobProgress) : 'Processing graph')}{' '}
             ({formatElapsedSeconds(elapsedMs)})
             {jobProgress?.ticket && (
               <span className="start-status-ticket">

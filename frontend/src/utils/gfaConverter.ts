@@ -5,7 +5,14 @@ import type {
   GraphPath,
   GraphWalkMetadata,
 } from '../types'
-import type { GFAGraph, GFANode } from './gfaParser'
+import {
+  type GFAGraph,
+  type GFANode,
+  type SegmentIds,
+  USES_FORWARD,
+  USES_REVERSE,
+  orientedSegmentId,
+} from './gfaParser'
 
 /**
  * Parse CIGAR string to extract overlap information
@@ -91,7 +98,8 @@ function walkFromPathNameRange(
 // P/W paths, with neither needing to know the difference.
 function synthesizeRGFAReferencePaths(
   gfaNodes: GFANode[],
-  existingNodeIds: Set<string>,
+  // The segment's "+" node id, when the graph has that node.
+  forwardNodeId: (segment: string) => string | undefined,
 ): GraphPath[] {
   const bySequence = new Map<string, GFANode[]>()
 
@@ -118,12 +126,12 @@ function synthesizeRGFAReferencePaths(
     // actually end up in nodeIds - otherwise a segment dropped here (its "+"
     // orientation never used in an edge) would leave sequenceEnd covering
     // more than the path it actually describes.
-    const usableSegments = segments.filter(segment =>
-      existingNodeIds.has(`${segment.id}+`),
+    const usableSegments = segments.filter(
+      segment => forwardNodeId(segment.id) !== undefined,
     )
     if (usableSegments.length === 0) continue
 
-    const nodeIds = usableSegments.map(segment => `${segment.id}+`)
+    const nodeIds = usableSegments.map(segment => forwardNodeId(segment.id)!)
     const firstSegment = usableSegments[0]!
     const lastSegment = usableSegments[usableSegments.length - 1]!
     const lastLength =
@@ -159,25 +167,18 @@ export function convertGFAToGraph(
   const nodes: GraphNode[] = []
   const edges: GraphEdge[] = []
 
-  // First pass: determine which strand nodes are actually used
-  const usedStrands = new Set<string>()
-  for (const link of gfaGraph.links) {
-    const sourceStrand = link.strand1 || '+'
-    const targetStrand = link.strand2 || '+'
-    usedStrands.add(`${link.source}${sourceStrand}`)
-    usedStrands.add(`${link.target}${targetStrand}`)
-  }
-  for (const gfaPath of gfaGraph.paths) {
-    // Both P-lines and W-lines come as "node+"/"node-" steps.
-    for (const step of gfaPath.steps) {
-      if (step) {
-        usedStrands.add(step)
-      }
-    }
-  }
+  // Node ids, edge ends and path steps are all the parser's SegmentIds
+  // strings, so each id is one string however many paths pass the node.
+  const { segmentIds } = gfaGraph
+  // The + node is made when links or paths use it, or when neither strand
+  // is used - a segment with no links or paths (e.g. a one-node region
+  // query) would otherwise vanish from the graph entirely.
+  const hasForwardNode = (ids: SegmentIds) =>
+    (ids.uses & USES_FORWARD) !== 0 || (ids.uses & USES_REVERSE) === 0
 
   // Convert nodes - only create strand versions that are actually used
   for (const gfaNode of gfaGraph.nodes) {
+    const ids = segmentIds.get(gfaNode.id)!
     // Extract depth from tags (common tags: dp, RC, FC, KC)
     const depth =
       (gfaNode.tags.dp as number) ||
@@ -186,15 +187,9 @@ export function convertGFAToGraph(
       (gfaNode.tags.KC as number) ||
       1.0
 
-    // Create positive strand node only if it's used in edges, or if neither
-    // strand is - a segment with no links or paths (e.g. a one-node region
-    // query) would otherwise vanish from the graph entirely.
-    if (
-      usedStrands.has(`${gfaNode.id}+`) ||
-      !usedStrands.has(`${gfaNode.id}-`)
-    ) {
+    if (hasForwardNode(ids)) {
       nodes.push({
-        id: `${gfaNode.id}+`,
+        id: ids.forward,
         name: gfaNode.id,
         length: gfaNode.length,
         depth: typeof depth === 'number' ? depth : 1.0,
@@ -203,10 +198,9 @@ export function convertGFAToGraph(
       })
     }
 
-    // Create negative strand node only if it's used in edges
-    if (usedStrands.has(`${gfaNode.id}-`)) {
+    if (ids.uses & USES_REVERSE) {
       nodes.push({
-        id: `${gfaNode.id}-`,
+        id: ids.reverse,
         name: gfaNode.id,
         length: gfaNode.length,
         depth: typeof depth === 'number' ? depth : 1.0,
@@ -216,29 +210,11 @@ export function convertGFAToGraph(
     }
   }
 
-  // Every path traversal re-mints a node id string for each node it passes
-  // through (hundreds of haplotype paths commonly share most of the same
-  // backbone nodes), which without interning meant, for a real 470-haplotype
-  // pangenome graph, ~15 million separate string objects for what are really
-  // only ~85,000 distinct ids - measured to add several hundred MB on its
-  // own. Interning against the canonical id already sitting on each node
-  // means every edge endpoint and path entry reuses that same string
-  // instance instead of allocating a new one.
-  const nodeIdIntern = new Map<string, string>()
-  for (const node of nodes) nodeIdIntern.set(node.id, node.id)
-  const internNodeId = (id: string): string => nodeIdIntern.get(id) ?? id
-
   // Convert links to edges
   for (const link of gfaGraph.links) {
     const overlap = parseCigarOverlap(link.cigar)
-
-    // Determine the strand orientation
-    const sourceStrand = link.strand1 || '+'
-    const targetStrand = link.strand2 || '+'
-
-    // Create edge with proper strand notation
-    const from = internNodeId(`${link.source}${sourceStrand}`)
-    const to = internNodeId(`${link.target}${targetStrand}`)
+    const from = orientedSegmentId(segmentIds, link.source, link.strand1)
+    const to = orientedSegmentId(segmentIds, link.target, link.strand2)
 
     edges.push({
       from,
@@ -263,31 +239,29 @@ export function convertGFAToGraph(
     return uniqueName
   }
 
-  // By oriented id, so a step's length needs no new string.
-  const nodeLengths =
-    pathNameCoordinates !== 'none'
-      ? new Map(nodes.map(node => [node.id, node.length]))
-      : null
+  // By oriented id, for the length of P-lines whose names may carry
+  // coordinates (W-lines carry their own).
+  let nodeLengths: Map<string, number> | null = null
+  const pathLength = (steps: string[]) => {
+    nodeLengths ??= new Map(nodes.map(node => [node.id, node.length]))
+    let length = 0
+    for (const step of steps) length += nodeLengths.get(step) ?? NaN
+    return length
+  }
 
   for (const gfaPath of gfaGraph.paths) {
-    const nodeIds: string[] = []
-    let pathLength = 0
-
-    for (const step of gfaPath.steps) {
-      nodeIds.push(internNodeId(step))
-      if (nodeLengths) pathLength += nodeLengths.get(step) ?? NaN
-    }
-
     paths.push({
       name: uniquePathName(gfaPath.name),
-      nodeIds,
+      // The parser's step list itself: a large graph has tens of millions of
+      // steps, so a copy would add hundreds of MB while loading.
+      nodeIds: gfaPath.steps,
       recordType: gfaPath.recordType,
       walk:
         gfaPath.walk ??
-        (nodeLengths && gfaPath.recordType === 'P'
+        (pathNameCoordinates !== 'none' && gfaPath.recordType === 'P'
           ? walkFromPathNameRange(
               gfaPath.name,
-              pathLength,
+              pathLength(gfaPath.steps),
               pathNameCoordinates,
             )
           : undefined),
@@ -300,14 +274,16 @@ export function convertGFAToGraph(
   // the GFA already has a path by that name, e.g. the CHM13 W-line that
   // gfaidx writes with coordinates ("CHM13#0#chr17") for a "With
   // Coordinates" query: the real walk wins over the reconstruction.
-  const existingNodeIds = new Set(nodes.map(node => node.id))
+  const forwardNodeId = (segment: string) => {
+    const ids = segmentIds.get(segment)
+    return ids && hasForwardNode(ids) ? ids.forward : undefined
+  }
   for (const rgfaPath of synthesizeRGFAReferencePaths(
     gfaGraph.nodes,
-    existingNodeIds,
+    forwardNodeId,
   )) {
     if (usedPathNames.has(rgfaPath.name)) continue
     usedPathNames.add(rgfaPath.name)
-    rgfaPath.nodeIds = rgfaPath.nodeIds.map(internNodeId)
     paths.push(rgfaPath)
   }
 

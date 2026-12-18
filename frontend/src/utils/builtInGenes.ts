@@ -5,9 +5,13 @@ import { parseGeneTrackBed, type GeneRecord } from './geneTrackBed'
 // scripts/build_gene_annotations.py into public/annotations/: one BED12 file
 // per assembly and chromosome, plus a gene-name index per assembly for gene
 // search. Everything is fetched on demand and cached for the session.
-export type GeneAssembly = 'GRCh38' | 'CHM13'
+export type GeneAssembly = 'GRCh38' | 'CHM13' | 'TAIR10'
 
-export const BUILT_IN_GENE_SOURCE = 'MANE Select v1.5 (protein-coding)'
+export const BUILT_IN_GENE_SOURCES: Record<GeneAssembly, string> = {
+  GRCh38: 'MANE Select v1.5 (protein-coding)',
+  CHM13: 'MANE Select v1.5 (protein-coding)',
+  TAIR10: 'NCBI RefSeq, Araport11 (protein-coding)',
+}
 
 export interface GeneLocation {
   symbol: string
@@ -22,6 +26,17 @@ export interface GeneLocation {
 
 const PRIMARY_CHROMOSOME = /^chr([1-9]|1[0-9]|2[0-2]|X|Y)$/
 
+// Arabidopsis TAIR10.1's sequences, named by their RefSeq accessions, which
+// name the assembly by themselves.
+const TAIR10_CHROMOSOMES = new Set([
+  'NC_003070.9',
+  'NC_003071.7',
+  'NC_003074.8',
+  'NC_003075.7',
+  'NC_003076.8',
+])
+const TAIR10_ORGANELLES = new Set(['NC_037304.1', 'NC_000932.1'])
+
 function assemblyFromName(name: string): GeneAssembly | null {
   const lower = name.toLowerCase()
   const isGRCh38 = lower.includes('grch38') || lower.includes('hg38')
@@ -35,7 +50,7 @@ function assemblyFromName(name: string): GeneAssembly | null {
 // a PanSN name ("GRCh38#0#chr1", "grch38#chr1"), or a bare "chr1" (minigraph
 // rGFA), where only the graph's own name says which assembly it is. A named
 // sample that isn't a reference (e.g. "HG00438") never falls back to the
-// graph name.
+// graph name. A TAIR10.1 accession is TAIR10 whatever the sample is called.
 export function detectGeneAssembly(
   sampleName: string,
   sequenceName: string,
@@ -43,6 +58,9 @@ export function detectGeneAssembly(
 ): { assembly: GeneAssembly; chrom: string } | null {
   const parts = sequenceName.split('#')
   const chrom = parts[parts.length - 1]!
+  if (TAIR10_CHROMOSOMES.has(chrom) || TAIR10_ORGANELLES.has(chrom)) {
+    return { assembly: 'TAIR10', chrom }
+  }
   if (!PRIMARY_CHROMOSOME.test(chrom)) return null
 
   const sample = sampleName || (parts.length > 1 ? parts[0]! : '')
@@ -52,24 +70,30 @@ export function detectGeneAssembly(
 
 // The track to select when a graph's tracks load: the first one on the
 // graph's own reference, going by its name, since a GRCh38-based graph can
-// list its CHM13 tracks first. Otherwise the first track.
+// list its CHM13 tracks first. Otherwise the first TAIR10 chromosome, since an
+// Arabidopsis graph can list its haplotypes' chloroplasts first, or else the
+// first track.
 export function defaultTrackIndex(
   regionPaths: RegionPath[],
   graphName: string,
 ): number {
   const assembly = assemblyFromName(graphName)
-  if (!assembly) return 0
-  const index = regionPaths.findIndex(
-    regionPath =>
-      detectGeneAssembly(regionPath.reference, regionPath.sequence, graphName)
-        ?.assembly === assembly,
-  )
+  const index = regionPaths.findIndex(regionPath => {
+    const match = detectGeneAssembly(
+      regionPath.reference,
+      regionPath.sequence,
+      graphName,
+    )
+    return assembly
+      ? match?.assembly === assembly
+      : TAIR10_CHROMOSOMES.has(match?.chrom ?? '')
+  })
   return Math.max(index, 0)
 }
 
 // The assembly gene search uses for a graph's coordinate tracks: the selected
-// track's, or else the first GRCh38/CHM13 track's, so e.g. a haplotype track
-// being selected still searches the reference.
+// track's, or else the first GRCh38/CHM13/TAIR10 track's, so e.g. a
+// haplotype track being selected still searches the reference.
 export function geneAssemblyForTracks(
   regionPaths: RegionPath[],
   selectedIndex: number,

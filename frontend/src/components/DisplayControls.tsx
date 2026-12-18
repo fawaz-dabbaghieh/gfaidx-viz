@@ -241,7 +241,7 @@ export function DisplayControls({
           <div className="control-hint">
             {hasGeneTrack && geneTrackSource
               ? `Genes from ${geneTrackSource}. `
-              : 'Genes are added automatically when a GRCh38 or CHM13 ' +
+              : 'Genes are added automatically when a GRCh38, CHM13 or TAIR10 ' +
                 'path is drawn with Linear. '}
             Load your own BED in the Styling tab to replace them.
           </div>

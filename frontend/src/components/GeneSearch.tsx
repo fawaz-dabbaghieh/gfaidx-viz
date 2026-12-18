@@ -9,7 +9,7 @@ import { isRegionLike } from '../utils/regionText'
 
 interface GeneSearchProps {
   id: string
-  // null when the graph has no GRCh38/CHM13 track: no suggestions then.
+  // null when the graph has no GRCh38/CHM13/TAIR10 track: no suggestions then.
   assembly: GeneAssembly | null
   query: string
   placeholder: string
@@ -18,9 +18,10 @@ interface GeneSearchProps {
 }
 
 // The start page's search box: a gene name, with suggestions from the
-// built-in GRCh38/CHM13 gene list, or a region, which gets none. The list
-// (~250 KB) is only fetched once the box is first used. Enter submits the
-// form unless a suggestion is highlighted, which it fills in instead.
+// built-in GRCh38/CHM13/TAIR10 gene list, or a region, which gets none. The
+// list (~250-500 KB) is only fetched once the box is first used. Enter
+// submits the form unless a suggestion is highlighted, which it fills in
+// instead.
 export function GeneSearch({
   id,
   assembly,

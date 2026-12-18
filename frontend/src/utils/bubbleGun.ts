@@ -4,6 +4,7 @@
 
 import type { Graph } from '../types'
 import { commentLines } from './downloadAbout'
+import type { NameMap } from './nameMap'
 import { getSegmentIndex } from './segments'
 
 export type BubbleType = 'simple' | 'super' | 'insertion'
@@ -59,7 +60,7 @@ export interface BubbleSet {
   // preparing the graph and sending it to and back from the worker.
   wasmMs: number
   totalMs: number
-  indexByName: Map<string, number>
+  indexByName: NameMap<number>
   // Per node index: the innermost bubble whose inside holds the node, or -1.
   innermostBubble: Int32Array
   // Per node index: the bubbles the node is an end of.

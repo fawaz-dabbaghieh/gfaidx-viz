@@ -22,7 +22,11 @@ import { HeaderLinks } from './components/HeaderLinks'
 import { HelpIcon } from './components/HelpIcon'
 import { LoadErrorBanner } from './components/LoadErrorBanner'
 import { ThemeToggle } from './components/ThemeToggle'
-import { NodeStyleCsvPanel } from './components/NodeStyleCsvPanel'
+import {
+  NodeStyleCsvPanel,
+  type StylingFiles,
+  stylingFileKind,
+} from './components/NodeStyleCsvPanel'
 import { BandageLayoutWorker } from './utils/BandageLayoutWorker'
 import {
   findBubbles,
@@ -52,7 +56,7 @@ import {
   noHaplotypesMessage,
 } from './utils/walkIndex'
 import { type FollowTarget, followPaths } from './utils/followPath'
-import { parseGFA } from './utils/gfaParser'
+import { parseGFAInSteps } from './utils/gfaParser'
 import { convertGFAToGraph } from './utils/gfaConverter'
 import {
   getPathsWithRepeatedSegments,
@@ -62,7 +66,7 @@ import {
 import { parseNodeStyleCsv, applyNodeStyleCsv } from './utils/nodeStyleCsv'
 import { parseGeneTrackBed, type GeneRecord } from './utils/geneTrackBed'
 import {
-  BUILT_IN_GENE_SOURCE,
+  BUILT_IN_GENE_SOURCES,
   builtInGeneSetForPath,
   defaultTrackIndex,
   loadBuiltInGenes,
@@ -153,6 +157,33 @@ function afterNextPaint(): Promise<void> {
       window.clearTimeout(fallback)
       window.setTimeout(resolve, 0)
     })
+  })
+}
+
+// A step of turning a GFA into a graph, for the status shown meanwhile, and
+// how far it is (0 to 1) when it can tell.
+interface LoadStep {
+  label: string
+  fraction: number | null
+}
+
+function describeLoadStep(step: LoadStep | null): string | null {
+  if (!step) return null
+  return step.fraction === null
+    ? `${step.label}...`
+    : `${step.label}... ${Math.floor(step.fraction * 100)}%`
+}
+
+// A file's text, telling onProgress how much is read (0 to 1).
+function readText(blob: Blob, onProgress: (fraction: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onprogress = event => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total)
+    }
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(new Error('Failed to read file'))
+    reader.readAsText(blob)
   })
 }
 
@@ -262,10 +293,11 @@ function App({ worker, onStopLayout }: AppProps) {
   // blocks the page for a few seconds on a large one.
   const [processingGraph, setProcessingGraph] = useState(false)
   const [processingElapsedMs, setProcessingElapsedMs] = useState(0)
+  const [loadStep, setLoadStep] = useState<LoadStep | null>(null)
   // Bumped by every load, so an older one still waiting to start gives way.
   const graphLoadIdRef = useRef(0)
   // Whether the layout worker has laid anything out since it started; a new
-  // graph then gets a fresh worker (see loadGFAFromText).
+  // graph then gets a fresh worker (see loadGFA).
   const layoutWorkerUsedRef = useRef(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   // An extraction too large for the server or for display: its download link
@@ -309,14 +341,17 @@ function App({ worker, onStopLayout }: AppProps) {
   const [haplotypeReference, setHaplotypeReference] = useState<string | null>(
     null,
   )
-  // The raw GFA text currentGraph was parsed from, kept only so "Download
-  // GFA" can hand back exactly what was loaded rather than re-serializing
-  // the parsed model (which could lose tags/fields it doesn't interpret).
-  // Only used for browser-uploaded/URL-loaded graphs, which have no backend
-  // job to re-fetch from; extraction results use currentGraphTicket instead.
-  const [currentGraphGfaText, setCurrentGraphGfaText] = useState<
-    string | null
-  >(null)
+  // The GFA file currentGraph was parsed from, kept only so "Download GFA"
+  // can hand back exactly what was loaded rather than re-serializing the
+  // parsed model (which could lose tags/fields it doesn't interpret). Only
+  // used for browser-uploaded/URL-loaded graphs, which have no backend job to
+  // re-fetch from; extraction results use currentGraphTicket instead. A file
+  // (or downloaded Blob), not its text: the browser keeps that on disk or
+  // outside the page's memory, where the text would be hundreds of MB for a
+  // large graph.
+  const [currentGraphGfaFile, setCurrentGraphGfaFile] = useState<Blob | null>(
+    null,
+  )
   // Ticket of the gfaidx job that produced currentGraph, when it came from a
   // backend extraction. The result stays fetchable from the backend by this
   // ticket, so "Download GFA" re-fetches it instead of holding a second copy
@@ -766,9 +801,10 @@ function App({ worker, onStopLayout }: AppProps) {
   )
 
   // Handle loading GFA from text
-  const loadGFAFromText = useCallback(
+  const loadGFA = useCallback(
     async (
-      text: string,
+      // An opened or downloaded file, or the text of a backend extraction.
+      gfa: string | Blob,
       filename: string,
       source: 'browser' | 'backend-extraction' = 'browser',
       ticket?: string,
@@ -796,7 +832,7 @@ function App({ worker, onStopLayout }: AppProps) {
       setCurrentGraph(null)
       setStructureOpened(false)
       setFollowedPathName(null)
-      setCurrentGraphGfaText(null)
+      setCurrentGraphGfaFile(null)
       setLayoutResult(null)
       setBubbleResult(null)
       // Both workers keep their WebAssembly memory at the size the largest
@@ -811,15 +847,43 @@ function App({ worker, onStopLayout }: AppProps) {
       }
       // Lets the status be drawn before parsing blocks the page.
       await afterNextPaint()
-      if (loadId !== graphLoadIdRef.current) return
+      // A newer load ends this one at its next step.
+      const isCurrent = () => loadId === graphLoadIdRef.current
+      if (!isCurrent()) return
 
       try {
-        const gfaGraph = parseGFA(text)
+        let text: string
+        if (typeof gfa === 'string') {
+          text = gfa
+        } else {
+          setLoadStep({ label: 'Reading file', fraction: 0 })
+          text = await readText(gfa, fraction => {
+            if (isCurrent()) setLoadStep({ label: 'Reading file', fraction })
+          })
+          if (!isCurrent()) return
+        }
+        setLoadStep({ label: 'Parsing GFA', fraction: 0 })
+        const gfaGraph = await parseGFAInSteps(text, async fraction => {
+          if (!isCurrent()) throw new Error('A newer graph is loading')
+          setLoadStep({ label: 'Parsing GFA', fraction })
+          await afterNextPaint()
+        })
+        setLoadStep({ label: 'Building graph', fraction: null })
+        await afterNextPaint()
+        if (!isCurrent()) return
         const graph = convertGFAToGraph(
           gfaGraph,
           filename,
           withCoords ? 'any' : source === 'browser' ? 'panSN' : 'none',
         )
+        // Built here, so its wait is shown too; the views then find it
+        // ready (it is kept per graph).
+        if (graph.paths) {
+          setLoadStep({ label: 'Indexing haplotype walks', fraction: null })
+          await afterNextPaint()
+          if (!isCurrent()) return
+          getWalkIndex(graph)
+        }
 
         if (source === 'browser') {
           const localGraphId = `${LOCAL_GRAPH_ID_PREFIX}${filename}`
@@ -838,9 +902,11 @@ function App({ worker, onStopLayout }: AppProps) {
         setMainView(hasHaplotypesToCompare(graph) ? pickedViewRef.current : 'graph')
         setPage('results')
         // Extraction results are re-downloadable by ticket, so there's no
-        // need to also keep the text around; uploaded/URL text has no
-        // backend copy to fall back on, so that one is kept.
-        setCurrentGraphGfaText(ticket ? null : text)
+        // need to also keep the file around; uploaded/URL files have no
+        // backend copy to fall back on, so those are kept.
+        setCurrentGraphGfaFile(
+          ticket ? null : typeof gfa === 'string' ? new Blob([gfa]) : gfa,
+        )
         setCurrentGraphTicket(ticket ?? null)
         setGraphOrigin(origin)
         setColorScheme('uniform')
@@ -897,14 +963,16 @@ function App({ worker, onStopLayout }: AppProps) {
         setGeneTrackAnnotations([])
         setGeneTrackFileName(null)
       } catch (error) {
+        if (!isCurrent()) return
         console.error('Failed to parse GFA:', error)
         setLoadError(
           error instanceof Error ? error.message : 'Failed to parse GFA file',
         )
       } finally {
-        if (loadId === graphLoadIdRef.current) {
+        if (isCurrent()) {
           setLoadingFile(false)
           setProcessingGraph(false)
+          setLoadStep(null)
         }
       }
     },
@@ -914,7 +982,7 @@ function App({ worker, onStopLayout }: AppProps) {
   // Large downloads (e.g. a FASTA of every haplotype) come as chunks, so they
   // are never joined into one string.
   const saveGfaTextAsFile = useCallback(
-    (content: string | string[], filename: string) => {
+    (content: string | Blob | string[], filename: string) => {
       const blob = new Blob(Array.isArray(content) ? content : [content], {
         type: 'text/plain;charset=utf-8',
       })
@@ -971,13 +1039,13 @@ function App({ worker, onStopLayout }: AppProps) {
       return
     }
 
-    if (currentGraphGfaText !== null) {
-      saveGfaTextAsFile(currentGraphGfaText, filename)
+    if (currentGraphGfaFile !== null) {
+      saveGfaTextAsFile(currentGraphGfaFile, filename)
     }
   }, [
     backendUrl,
     currentGraph,
-    currentGraphGfaText,
+    currentGraphGfaFile,
     currentGraphTicket,
     saveGfaTextAsFile,
   ])
@@ -1048,9 +1116,8 @@ function App({ worker, onStopLayout }: AppProps) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
 
-      const text = await response.text()
       const filename = urlInput.split('/').pop() || 'URL Graph'
-      await loadGFAFromText(text, filename, 'browser', undefined, false, undefined, {
+      await loadGFA(await response.blob(), filename, 'browser', undefined, false, undefined, {
         lines: [`url: ${urlInput}`],
       })
       setUrlDialogOpen(false)
@@ -1063,7 +1130,7 @@ function App({ worker, onStopLayout }: AppProps) {
     } finally {
       setLoadingFile(false)
     }
-  }, [urlInput, loadGFAFromText])
+  }, [urlInput, loadGFA])
 
   // Ask the backend to run gfaidx against a whitelisted indexed graph, then feed
   // the returned GFA text through the same parser used for uploaded files.
@@ -1105,7 +1172,7 @@ function App({ worker, onStopLayout }: AppProps) {
         },
       )
       const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
-      await loadGFAFromText(
+      await loadGFA(
         gfaText,
         `${selectedIndexedGraph}_${startNode}_${maxNodes}_nodes${coordinateSuffix}.gfa`,
         'backend-extraction',
@@ -1149,7 +1216,7 @@ function App({ worker, onStopLayout }: AppProps) {
   }, [
     extractionWithCoords,
     finishGraphProcessing,
-    loadGFAFromText,
+    loadGFA,
     runBackendExtraction,
     selectedGraphSupportsExtraction,
     selectedIndexedGraph,
@@ -1223,7 +1290,7 @@ function App({ worker, onStopLayout }: AppProps) {
           : ''
         const modeSuffix = allHaplotypes ? '_all_haplotypes' : ''
         const coordinateSuffix = extractionWithCoords ? '_with_coords' : ''
-        await loadGFAFromText(
+        await loadGFA(
           gfaText,
           `${selectedIndexedGraph}_${referencePrefix}${sequence}_${start}_${end}${modeSuffix}${coordinateSuffix}.gfa`,
           'backend-extraction',
@@ -1279,7 +1346,7 @@ function App({ worker, onStopLayout }: AppProps) {
       extractAllHaplotypes,
       extractionWithCoords,
       finishGraphProcessing,
-      loadGFAFromText,
+      loadGFA,
       manualRegionReference,
       regionHaplotypeGap,
       regionMaxNodes,
@@ -1365,25 +1432,8 @@ function App({ worker, onStopLayout }: AppProps) {
   // A GFA from the user's computer: picked with File > Open Local File, or
   // dropped on the page.
   const loadGfaFile = useCallback(
-    (file: File) => {
-      // Reading a large file takes a moment too.
-      setProcessingGraph(true)
-      const reader = new FileReader()
-      reader.onload = e => {
-        const text = e.target?.result as string
-        if (text) {
-          void loadGFAFromText(text, file.name)
-        } else {
-          setProcessingGraph(false)
-        }
-      }
-      reader.onerror = () => {
-        setProcessingGraph(false)
-        setLoadError('Failed to read file')
-      }
-      reader.readAsText(file)
-    },
-    [loadGFAFromText],
+    (file: File) => void loadGFA(file, file.name),
+    [loadGFA],
   )
 
   const handleLoadFromFile = useCallback(
@@ -1399,8 +1449,16 @@ function App({ worker, onStopLayout }: AppProps) {
   )
 
   // A file dragged over the page, to show where it can be dropped. Dropped
-  // anywhere, a GFA opens as if picked with File > Open Local File.
+  // anywhere, a GFA opens as if picked with File > Open Local File, and with
+  // a graph open, a BED or CSV file is added to it as if loaded in the
+  // Styling tab.
   const [draggingFile, setDraggingFile] = useState(false)
+  const graphOpen = page === 'results' && currentGraph !== null
+  const graphOpenRef = useRef(graphOpen)
+  useEffect(() => {
+    graphOpenRef.current = graphOpen
+  }, [graphOpen])
+  const stylingFilesRef = useRef<StylingFiles>(null)
   useEffect(() => {
     // dragenter and dragleave fire for every element crossed, so count them.
     let depth = 0
@@ -1424,16 +1482,27 @@ function App({ worker, onStopLayout }: AppProps) {
     }
     const handleDrop = (event: DragEvent) => {
       if (!hasFiles(event)) return
-      event.preventDefault()
       depth = 0
       setDraggingFile(false)
+      // Dropped on a drop box of its own (the Styling tab's), which took it.
+      if (event.defaultPrevented) return
+      event.preventDefault()
       const file = event.dataTransfer?.files[0]
       if (!file) return
       if (/\.gfa[12]?$/i.test(file.name)) {
         loadGfaFile(file)
+      } else if (stylingFileKind(file.name) && graphOpenRef.current) {
+        // The Styling tab shows what it matched, or what went wrong.
+        setMoreOptionsOpen(true)
+        setControlTab('styling')
+        stylingFilesRef.current?.load(file)
+      } else if (stylingFileKind(file.name)) {
+        setLoadError(`Open a graph first, then drop ${file.name} on it to add it.`)
       } else {
         setLoadError(
-          `${file.name} isn't a GFA file. Drop a .gfa, .gfa1 or .gfa2 file to open it.`,
+          graphOpenRef.current
+            ? `${file.name} isn't a GFA, BED or CSV file. Drop a .gfa, .gfa1 or .gfa2 file to open it, or a .bed, .csv or .tsv file to add it to this graph.`
+            : `${file.name} isn't a GFA file. Drop a .gfa, .gfa1 or .gfa2 file to open it.`,
         )
       }
     }
@@ -1623,9 +1692,9 @@ function App({ worker, onStopLayout }: AppProps) {
   // The path genes are placed on, in any layout: the drawn Reference Path;
   // else, for a gene BED, the reference picked for the Structure view and
   // Haplotypes tab, so its genes show without a layout (a graph too large to
-  // draw, or one without a CHM13 or GRCh38 path); else the first CHM13 or
-  // GRCh38 path, else the graph's only path (e.g. an rGFA's reference rebuilt
-  // from its tags).
+  // draw, or one without a CHM13 or GRCh38 path); else the first CHM13,
+  // GRCh38 or TAIR10 path, else the graph's only path (e.g. an rGFA's
+  // reference rebuilt from its tags).
   const geneReferencePath = useMemo(() => {
     if (appliedLayoutOptions?.referencePathName) {
       return appliedLayoutOptions.referencePathName
@@ -1635,12 +1704,13 @@ function App({ worker, onStopLayout }: AppProps) {
     const path =
       paths.find(candidate => /chm13/i.test(candidate.name)) ??
       paths.find(candidate => /grch38/i.test(candidate.name)) ??
+      paths.find(candidate => /tair10/i.test(candidate.name)) ??
       (paths.length === 1 ? paths[0] : undefined)
     return path?.name ?? ''
   }, [appliedLayoutOptions, currentGraph, geneTrackFileName, haplotypeReference])
 
-  // Built-in genes for that path, when it's a GRCh38 or CHM13 chromosome with
-  // real coordinates. Only one chromosome file is fetched.
+  // Built-in genes for that path, when it's a GRCh38, CHM13 or TAIR10
+  // chromosome with real coordinates. Only one chromosome file is fetched.
   const builtInGeneSet = useMemo(() => {
     if (geneTrackFileName || !currentGraph || !geneReferencePath) {
       return null
@@ -1674,7 +1744,7 @@ function App({ worker, onStopLayout }: AppProps) {
   const geneTrackSource = geneTrackFileName
     ? geneTrackFileName
     : builtInGeneAssembly
-      ? `${BUILT_IN_GENE_SOURCE}, ${builtInGeneAssembly}`
+      ? `${BUILT_IN_GENE_SOURCES[builtInGeneAssembly]}, ${builtInGeneAssembly}`
       : null
 
   // The gene open in the info panel, and the genes highlighted, each with
@@ -2309,7 +2379,7 @@ function App({ worker, onStopLayout }: AppProps) {
                     }}
                     disabled={
                       !currentGraph ||
-                      (currentGraphGfaText === null && currentGraphTicket === null) ||
+                      (currentGraphGfaFile === null && currentGraphTicket === null) ||
                       downloadingGfa
                     }
                   >
@@ -2388,7 +2458,11 @@ function App({ worker, onStopLayout }: AppProps) {
           dialogs. */}
       {draggingFile && (
         <div className="drop-overlay">
-          <div className="drop-overlay-message">Drop a GFA file to open it</div>
+          <div className="drop-overlay-message">
+            {graphOpen
+              ? 'Drop a GFA file to open it, or a BED or CSV file to add it to this graph'
+              : 'Drop a GFA file to open it'}
+          </div>
         </div>
       )}
 
@@ -2449,6 +2523,7 @@ function App({ worker, onStopLayout }: AppProps) {
             isExtracting={isExtractingSubgraph || pendingExample !== null}
             jobProgress={gfaidxJobProgress}
             isProcessingGraph={processingGraph}
+            processingStep={describeLoadStep(loadStep)}
             bedAnnotations={bedAnnotations}
             selectedBedAnnotation={selectedBedAnnotation}
             onBedAnnotationsChange={handleBedAnnotationsChange}
@@ -2587,7 +2662,7 @@ function App({ worker, onStopLayout }: AppProps) {
               <div className="loading" style={{ height: canvasHeight }}>
                 <div className="spinner"></div>
                 <p>
-                  Processing graph... (
+                  {describeLoadStep(loadStep) ?? 'Processing graph...'} (
                   {formatElapsedSeconds(processingElapsedMs)})
                 </p>
               </div>
@@ -2758,7 +2833,7 @@ function App({ worker, onStopLayout }: AppProps) {
                       needsReferencePath={linearLayoutNeedsReferencePath}
                       onDownloadGfa={() => void handleDownloadGfa()}
                       canDownloadGfa={
-                        currentGraphGfaText !== null || currentGraphTicket !== null
+                        currentGraphGfaFile !== null || currentGraphTicket !== null
                       }
                       downloadingGfa={downloadingGfa}
                     />
@@ -2957,6 +3032,7 @@ function App({ worker, onStopLayout }: AppProps) {
             </div>
             <div hidden={controlTab !== 'styling'}>
               <NodeStyleCsvPanel
+                filesRef={stylingFilesRef}
                 hasGraph={!!currentGraph}
                 onLoadCsv={handleLoadNodeStyleCsv}
                 onClearCsv={handleClearNodeStyleCsv}

@@ -1,4 +1,5 @@
 import type { Graph } from '../types'
+import { NameMap } from './nameMap'
 
 // One entry per GFA segment (graph.nodes has one node per orientation in
 // use), numbered in order of first appearance. Bubble detection and the walk
@@ -6,7 +7,7 @@ import type { Graph } from '../types'
 export interface SegmentIndex {
   names: string[]
   lengths: Int32Array
-  indexByName: Map<string, number>
+  indexByName: NameMap<number>
   // Oriented node id ("12+", as in edges and path nodeIds): the segment
   // index times two, plus one for '-'.
   orientedIndex: Map<string, number>
@@ -20,7 +21,7 @@ export function getSegmentIndex(graph: Graph): SegmentIndex {
 
   const names: string[] = []
   const lengths: number[] = []
-  const indexByName = new Map<string, number>()
+  const indexByName = new NameMap<number>()
   const orientedIndex = new Map<string, number>()
   for (const node of graph.nodes) {
     let index = indexByName.get(node.name)

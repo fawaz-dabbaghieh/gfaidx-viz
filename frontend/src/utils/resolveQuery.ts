@@ -15,7 +15,7 @@ import {
 export const QUERY_EXAMPLE_TEXT = 'RHD or chr1:25,050,000-25,280,000'
 
 // The start page's one search field takes a gene name or a region. A region
-// is read as typed; a gene is looked up in the graph's GRCh38/CHM13 gene list
+// is read as typed; a gene is looked up in the graph's built-in gene list
 // and queried with flankText bp on each side.
 export async function resolveQuery(
   text: string,
@@ -39,8 +39,8 @@ export async function resolveQuery(
   if (!assembly) {
     return {
       error:
-        'Genes can only be looked up on a GRCh38 or CHM13 track, which this ' +
-        `graph doesn't have. Enter a region instead, e.g. ${REGION_EXAMPLE}.`,
+        'Genes can only be looked up on a GRCh38, CHM13 or TAIR10 track, which ' +
+        `this graph doesn't have. Enter a region instead, e.g. ${REGION_EXAMPLE}.`,
     }
   }
   const flankBp = Number(flankText)

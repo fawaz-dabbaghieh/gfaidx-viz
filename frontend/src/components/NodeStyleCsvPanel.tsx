@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 
 interface NodeStyleCsvInfo {
   headers: string[]
@@ -8,7 +8,23 @@ interface NodeStyleCsvInfo {
   categoryColours: Record<string, string>
 }
 
+// What a dropped file is loaded as, by its extension, or null when it is
+// neither. Plain .txt files, which both Load buttons take, need the buttons.
+export type StylingFileKind = 'csv' | 'bed'
+
+export function stylingFileKind(fileName: string): StylingFileKind | null {
+  if (/\.(csv|tsv)$/i.test(fileName)) return 'csv'
+  if (/\.bed$/i.test(fileName)) return 'bed'
+  return null
+}
+
+// Loads a file dropped elsewhere on the page as if dropped here.
+export interface StylingFiles {
+  load: (file: File) => void
+}
+
 interface NodeStyleCsvPanelProps {
+  filesRef?: Ref<StylingFiles>
   hasGraph: boolean
   // Both loaders throw on parse/match failure (see nodeStyleCsv.ts /
   // geneTrackBed.ts) rather than reporting errors themselves, so this panel
@@ -38,6 +54,7 @@ function readFileAsText(file: File): Promise<string> {
 }
 
 export function NodeStyleCsvPanel({
+  filesRef,
   hasGraph,
   onLoadCsv,
   onClearCsv,
@@ -52,14 +69,10 @@ export function NodeStyleCsvPanel({
   const [csvFileName, setCsvFileName] = useState<string | null>(null)
   const [csvError, setCsvError] = useState<string | null>(null)
   const [bedError, setBedError] = useState<string | null>(null)
+  const [dropError, setDropError] = useState<string | null>(null)
+  const [draggedOver, setDraggedOver] = useState(false)
 
-  const handleCsvFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0]
-    if (csvFileInputRef.current) csvFileInputRef.current.value = ''
-    if (!file) return
-
+  const loadCsv = async (file: File) => {
     try {
       const text = await readFileAsText(file)
       onLoadCsv(text)
@@ -72,13 +85,7 @@ export function NodeStyleCsvPanel({
     }
   }
 
-  const handleBedFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0]
-    if (bedFileInputRef.current) bedFileInputRef.current.value = ''
-    if (!file) return
-
+  const loadBed = async (file: File) => {
     try {
       const text = await readFileAsText(file)
       onLoadGeneTrackBed(text, file.name)
@@ -90,12 +97,53 @@ export function NodeStyleCsvPanel({
     }
   }
 
+  const handleCsvFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (csvFileInputRef.current) csvFileInputRef.current.value = ''
+    if (file) void loadCsv(file)
+  }
+
+  const handleBedFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (bedFileInputRef.current) bedFileInputRef.current.value = ''
+    if (file) void loadBed(file)
+  }
+
+  const loadFile = (file: File) => {
+    const kind = stylingFileKind(file.name)
+    setDropError(
+      kind ? null : `${file.name} isn't a CSV, TSV or BED file. Use Load CSV or Load BED for other files.`,
+    )
+    if (kind === 'csv') void loadCsv(file)
+    else if (kind === 'bed') void loadBed(file)
+  }
+  useImperativeHandle(filesRef, () => ({ load: loadFile }))
+
   const categoryEntries = csvInfo
     ? Object.entries(csvInfo.categoryColours)
     : []
 
   return (
     <div className="annotation-panel">
+      <div
+        className={draggedOver ? 'file-drop-box file-drop-box-over' : 'file-drop-box'}
+        onDragOver={event => {
+          event.preventDefault()
+          setDraggedOver(true)
+        }}
+        onDragLeave={() => setDraggedOver(false)}
+        onDrop={event => {
+          // Marks it taken, for the page's own drop handling (see App).
+          event.preventDefault()
+          setDraggedOver(false)
+          const file = event.dataTransfer.files[0]
+          if (file) loadFile(file)
+        }}
+      >
+        Drop a CSV or TSV file (node styling) or a BED file (gene track) here
+      </div>
+      {dropError && <div className="control-error">{dropError}</div>}
+
       {/* Feature A: per-node CSV/TSV colour + label styling. */}
       <div className="annotation-toolbar">
         <div>
@@ -216,9 +264,10 @@ export function NodeStyleCsvPanel({
       {bedError && <div className="control-error">{bedError}</div>}
 
       <div className="control-hint">
-        Shown above the ruler only with Linear Layout and a reference path
-        selected, and only for genes on that reference's sequence. Replaces
-        the built-in GRCh38/CHM13 genes until cleared or a new graph loads.
+        Shown on the Structure view's reference, and above the ruler with
+        Linear Layout and a reference path selected, only for genes on that
+        reference's sequence. Replaces the built-in GRCh38/CHM13/TAIR10 genes
+        until cleared or a new graph loads.
       </div>
 
       {geneTrackFileName && (

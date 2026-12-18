@@ -3,6 +3,7 @@
 // in isolation and reusable from anywhere.
 import type { GraphNode } from '../types'
 import { stripNodeOrientation } from './displayGraph'
+import { NameMap } from './nameMap'
 
 export interface NodeStyleRow {
   nodeName: string // bare, orientation stripped
@@ -360,8 +361,9 @@ export function applyNodeStyleCsv(
   // Display node ids are orientation-expanded (gfaConverter.ts creates both
   // `<seg>+` and `<seg>-`), but a CSV from an external tool only knows the
   // bare segment name - so matching has to go through the bare name, then
-  // fan out to whichever oriented id(s) actually exist in this graph.
-  const nodeIdsByBareName = new Map<string, string[]>()
+  // fan out to whichever oriented id(s) actually exist in this graph. A
+  // NameMap, as numeric names in a Map slow Chrome down (see nameMap.ts).
+  const nodeIdsByBareName = new NameMap<string[]>()
   for (const node of nodes) {
     const bareName = stripNodeOrientation(node.id)
     const existing = nodeIdsByBareName.get(bareName)

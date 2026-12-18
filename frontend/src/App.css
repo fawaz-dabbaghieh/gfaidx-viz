@@ -1301,6 +1301,34 @@ body:has(.app.dark-mode) {
   min-height: 800px;
 }
 
+/* Takes a CSV or BED file dropped on it (see NodeStyleCsvPanel). */
+.file-drop-box {
+  margin-bottom: 18px;
+  padding: 18px 12px;
+  border: 2px dashed #bbb;
+  border-radius: 8px;
+  color: #666;
+  font-size: 13px;
+  text-align: center;
+}
+
+.file-drop-box-over {
+  border-color: #1f6feb;
+  background: rgba(31, 111, 235, 0.08);
+  color: #1f6feb;
+}
+
+.app.dark-mode .file-drop-box {
+  border-color: #555;
+  color: #aaa;
+}
+
+.app.dark-mode .file-drop-box-over {
+  border-color: #58a6ff;
+  background: rgba(88, 166, 255, 0.12);
+  color: #58a6ff;
+}
+
 .gene-track-toolbar {
   margin-top: 28px;
   padding-top: 18px;

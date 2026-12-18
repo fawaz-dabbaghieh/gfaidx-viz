@@ -11,6 +11,7 @@
 import type { Graph, GraphPath } from '../types'
 import { commentLines } from './downloadAbout'
 import { getRGFAMaxRank } from './rgfaRank'
+import type { NameMap } from './nameMap'
 import { getSegmentIndex } from './segments'
 
 export interface HaploWalk {
@@ -46,7 +47,7 @@ export interface Haplotype {
 export interface WalkIndex {
   haplotypes: Haplotype[]
   nodeNames: string[]
-  nodeIndex: Map<string, number>
+  nodeIndex: NameMap<number>
   nodeLen: Int32Array
   // Per node: how many haplotypes pass it, and how many passes there are in
   // total. They differ where a haplotype passes a node more than once.
