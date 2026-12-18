@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { GraphCanvas } from './components/GraphCanvas'
 import { SyntenyView } from './components/SyntenyView'
 import type { StructureHighlight } from './utils/syntenyLayout'
+import type { SyntenySettings } from './utils/syntenyBlocks'
 import { LengthDistribution } from './components/LengthDistribution'
 import { DisplayControls } from './components/DisplayControls'
 import { AdvancedControls } from './components/AdvancedControls'
@@ -245,6 +246,8 @@ interface GraphOrigin {
   // The indexed graph a query ran on.
   graphId?: string
   haplotypeGapBp?: number | null
+  // The Structure view's settings, for an example that needs its own.
+  structureSettings?: SyntenySettings
 }
 
 function App({ worker, onStopLayout }: AppProps) {
@@ -1235,7 +1238,11 @@ function App({ worker, onStopLayout }: AppProps) {
   // Runs a region query; label names what was searched for (a gene), if
   // anything beyond the region itself.
   const handleExtractRegion = useCallback(
-    async (region: ParsedRegion, label: string | null) => {
+    async (
+      region: ParsedRegion,
+      label: string | null,
+      structureSettings?: SyntenySettings,
+    ) => {
       const selectedRegionPath =
         region.trackIndex === null ? undefined : regionPaths[region.trackIndex]
       const reference = selectedRegionPath?.reference ?? manualRegionReference.trim()
@@ -1311,6 +1318,7 @@ function App({ worker, onStopLayout }: AppProps) {
             haplotypeGapBp: allHaplotypes
               ? haplotypeGapBases(haplotypeGap)
               : null,
+            structureSettings,
           },
         )
         finishGraphProcessing()
@@ -1358,8 +1366,8 @@ function App({ worker, onStopLayout }: AppProps) {
   )
 
   // The start page's Explore: a node neighborhood, or the gene or region in
-  // the search field.
-  const handleExplore = useCallback(async () => {
+  // the search field (an example's, when one is being run).
+  const handleExplore = useCallback(async (example?: QueryExample) => {
     setQueryError(null)
     if (queryMode === 'node') {
       await handleExtractSubgraph()
@@ -1384,7 +1392,11 @@ function App({ worker, onStopLayout }: AppProps) {
     if (resolved.region.trackIndex !== null) {
       setSelectedRegionPathIndex(resolved.region.trackIndex)
     }
-    await handleExtractRegion(resolved.region, resolved.gene?.symbol ?? null)
+    await handleExtractRegion(
+      resolved.region,
+      resolved.gene?.symbol ?? null,
+      example?.structureSettings,
+    )
   }, [
     geneFlank,
     handleExtractRegion,
@@ -1417,7 +1429,7 @@ function App({ worker, onStopLayout }: AppProps) {
       return
     }
     setPendingExample(null)
-    void handleExploreRef.current()
+    void handleExploreRef.current(pendingExample)
   }, [isLoadingRegionPaths, pendingExample, regionPathsGraphId, selectedIndexedGraph])
 
   // "Use as Start Node" in the node info panel: back to the start page,
@@ -2881,6 +2893,7 @@ function App({ worker, onStopLayout }: AppProps) {
                       highlights={structureHighlights}
                       onHighlightsChange={handleStructureHighlightsChange}
                       figureRef={structureFigureRef}
+                      initialSettings={graphOrigin.structureSettings}
                     />
                   </div>
                 )}

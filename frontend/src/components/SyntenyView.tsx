@@ -113,6 +113,9 @@ interface SyntenyViewProps {
   figureRef?: Ref<FigureHandle>
   // Saves a file (the haplotypes' FASTA, as in the Haplotypes tab).
   onDownload?: (content: string | string[], filename: string) => void
+  // The Min. block and Max. gap to start with (an example's), instead of the
+  // defaults. The view is made anew for each graph.
+  initialSettings?: SyntenySettings
 }
 
 // Blocks per walk index, reference and settings, so switching views or
@@ -187,6 +190,7 @@ export function SyntenyView({
   onHighlightsChange,
   figureRef,
   onDownload,
+  initialSettings = DEFAULT_SYNTENY_SETTINGS,
 }: SyntenyViewProps) {
   const walkIndex = useMemo(() => getWalkIndex(graph), [graph])
   const unavailable = noHaplotypesMessage(graph, walkIndex)
@@ -210,10 +214,10 @@ export function SyntenyView({
     </div>
   )
 
-  const [settings, setSettings] = useState<SyntenySettings>(DEFAULT_SYNTENY_SETTINGS)
+  const [settings, setSettings] = useState<SyntenySettings>(initialSettings)
   const [settingsText, setSettingsText] = useState({
-    minBlockSize: String(DEFAULT_SYNTENY_SETTINGS.minBlockSize / 1000),
-    maxAnchorDistance: String(DEFAULT_SYNTENY_SETTINGS.maxAnchorDistance / 1000),
+    minBlockSize: String(initialSettings.minBlockSize / 1000),
+    maxAnchorDistance: String(initialSettings.maxAnchorDistance / 1000),
   })
   const [order, setOrder] = useState<StructureOrder>('similar')
   const [optionsOpen, setOptionsOpen] = useState(false)
